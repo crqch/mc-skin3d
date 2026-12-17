@@ -1,6 +1,6 @@
 export type SkinViewerMode = 'normal' | 'wireframe'
 
-export type SkinAnimationName = 'idle' | 'jump' | 'walk' | 'wave'
+export type SkinAnimationName = 'idle' | 'jump' | 'walk' | 'wave' | 'none'
 
 export type SkinViewerEventType = 'animationstart' | 'animationend'
 

@@ -9,9 +9,12 @@ import {
 import type { CharacterBox, CharacterPartId } from './geometry'
 import {
   ANIMATION_DURATIONS,
+  JUMP_FORWARD_DISTANCE,
   createPose,
   dampPose,
+  getJumpForwardProgress,
   getPoseRotation,
+  resetPose,
   writeIdlePose,
   writeJumpPose,
   writeWalkPose,
@@ -130,8 +133,15 @@ export class SkinViewer3D {
   private readonly targetPose = createPose()
   private readonly pivotVector = new THREE.Vector3()
   private animationTime = 0
-  private baseMotion: 'idle' | 'walk' = 'idle'
-  private activeAction: { name: SkinActionName; elapsedMs: number } | null = null
+  private baseMotion: 'idle' | 'walk' | 'none' = 'idle'
+  private activeAction: {
+    name: SkinActionName
+    elapsedMs: number
+    forward: boolean
+    forwardStart: number
+  } | null = null
+  private travelZ = 0
+  private travelTargetZ = 0
 
   private interacting = false
   private visible = true
@@ -272,12 +282,18 @@ export class SkinViewer3D {
   /**
    * Trigger an animation command event.
    *
-   * Supported names: `"jump"`, `"wave"`, `"walk"`, `"idle"` (`"stop"` is an
-   * alias for `"idle"`). Returns `true` when the event was recognized.
+   * Supported names: `"jump"`, `"wave"`, `"walk"`, `"idle"` (`"stop"` alias),
+   * and `"none"` (`"off"` alias, disables even the idle animation). A jump
+   * event during an active jump is skipped. Jumping while walking carries the
+   * character forward. Returns `true` when the event was recognized.
    */
   trigger(event: string): boolean {
     if (this.disposed) return false
     const name = event.trim().toLowerCase()
+
+    if (name === 'jump' && this.activeAction?.name === 'jump') {
+      return true
+    }
 
     if (name === 'jump' || name === 'wave') {
       if (this.activeAction) {
@@ -286,7 +302,12 @@ export class SkinViewer3D {
           animation: this.activeAction.name,
         })
       }
-      this.activeAction = { name, elapsedMs: 0 }
+      this.activeAction = {
+        name,
+        elapsedMs: 0,
+        forward: name === 'jump' && this.baseMotion === 'walk',
+        forwardStart: this.travelTargetZ,
+      }
       this.emitEvent({ type: 'animationstart', animation: name })
       return true
     }
@@ -308,8 +329,25 @@ export class SkinViewer3D {
       }
       if (this.baseMotion === 'walk') {
         this.emitEvent({ type: 'animationend', animation: 'walk' })
-        this.baseMotion = 'idle'
       }
+      this.baseMotion = 'idle'
+      this.travelTargetZ = 0
+      return true
+    }
+
+    if (name === 'none' || name === 'off') {
+      if (this.activeAction) {
+        this.emitEvent({
+          type: 'animationend',
+          animation: this.activeAction.name,
+        })
+        this.activeAction = null
+      }
+      if (this.baseMotion === 'walk') {
+        this.emitEvent({ type: 'animationend', animation: 'walk' })
+      }
+      this.baseMotion = 'none'
+      this.travelTargetZ = 0
       return true
     }
 
@@ -675,8 +713,16 @@ export class SkinViewer3D {
       action.elapsedMs += dt * 1000
       const duration = ANIMATION_DURATIONS[action.name]
       const progress = Math.min(1, action.elapsedMs / duration)
-      if (action.name === 'jump') writeJumpPose(this.targetPose, progress)
-      else writeWavePose(this.targetPose, progress)
+      if (action.name === 'jump') {
+        writeJumpPose(this.targetPose, progress)
+        if (action.forward) {
+          this.travelTargetZ =
+            action.forwardStart +
+            JUMP_FORWARD_DISTANCE * getJumpForwardProgress(progress)
+        }
+      } else {
+        writeWavePose(this.targetPose, progress)
+      }
 
       if (action.elapsedMs >= duration) {
         this.activeAction = null
@@ -684,12 +730,17 @@ export class SkinViewer3D {
       }
     } else if (this.baseMotion === 'walk') {
       writeWalkPose(this.targetPose, this.animationTime)
-    } else {
+    } else if (this.baseMotion === 'idle') {
       writeIdlePose(this.targetPose, this.animationTime)
+    } else {
+      resetPose(this.targetPose)
     }
 
     dampPose(this.currentPose, this.targetPose, 20, dt)
+    this.travelZ = THREE.MathUtils.damp(this.travelZ, this.travelTargetZ, 10, dt)
     this.root.position.y = this.currentPose.rootY
+    this.root.position.x = Math.sin(this.root.rotation.y) * this.travelZ
+    this.root.position.z = Math.cos(this.root.rotation.y) * this.travelZ
 
     for (const id of CHARACTER_PART_IDS) {
       const node = this.partGroups.get(id)

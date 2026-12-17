@@ -249,6 +249,11 @@ describe('framework-agnostic SkinViewer3D core', () => {
     })
     expect(allListener).toHaveBeenCalledTimes(1)
 
+    // Duplicate jump events while already jumping are skipped.
+    expect(viewer.trigger('jump')).toBe(true)
+    expect(events).toHaveLength(1)
+    expect(startListener).toHaveBeenCalledTimes(1)
+
     // Advance frames past the jump duration; the loop clamps each delta to 0.1s.
     for (let index = 0; index < 12; index += 1) stepFrame(100)
     expect(
@@ -279,6 +284,16 @@ describe('framework-agnostic SkinViewer3D core', () => {
         (event) => event.type === 'animationend' && event.animation === 'jump',
       ),
     ).toBe(true)
+
+    viewer.trigger('walk')
+    events.length = 0
+    expect(viewer.trigger('none')).toBe(true)
+    expect(events).toContainEqual({
+      type: 'animationend',
+      animation: 'walk',
+    })
+    expect(viewer.trigger('off')).toBe(true)
+    expect(viewer.trigger('idle')).toBe(true)
 
     viewer.dispose()
   })

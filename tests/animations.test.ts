@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   ANIMATION_DURATIONS,
+  JUMP_FORWARD_DISTANCE,
   createPose,
   dampPose,
+  getJumpForwardProgress,
   getPoseRotation,
   resetPose,
   writeIdlePose,
@@ -85,7 +87,7 @@ describe('procedural animations', () => {
     expect(ANIMATION_DURATIONS.jump).toBeGreaterThan(500)
   })
 
-  it('raises and lowers the right arm for a wave', () => {
+  it('raises and lowers the right arm for a wave without tilting the head', () => {
     const pose = createPose()
     writeWavePose(pose, 0)
     expect(pose.rightArm[2]).toBeCloseTo(0)
@@ -94,7 +96,22 @@ describe('procedural animations', () => {
     writeWavePose(pose, 0.5)
     expectFinitePose(pose)
     expect(pose.rightArm[2]).toBeLessThan(-1.5)
-    expect(pose.rightArm[2]).toBeGreaterThan(-2.6)
+    expect(pose.rightArm[2]).toBeGreaterThan(-2.3)
+    expect(pose.head).toEqual([0, 0, 0])
+    expect(pose.body).toEqual([0, 0, 0])
+  })
+
+  it('ramps a smooth forward offset for walking jumps', () => {
+    expect(JUMP_FORWARD_DISTANCE).toBeGreaterThan(0)
+    expect(getJumpForwardProgress(0)).toBe(0)
+    expect(getJumpForwardProgress(0.15)).toBeCloseTo(0)
+    expect(getJumpForwardProgress(1)).toBe(1)
+    let previous = -1
+    for (let p = 0.15; p <= 0.74; p += 0.05) {
+      const value = getJumpForwardProgress(p)
+      expect(value).toBeGreaterThanOrEqual(previous)
+      previous = value
+    }
   })
 
   it('damps toward a target pose and exposes part rotations', () => {

@@ -3,11 +3,25 @@ import type { SkinAnimationName } from './types'
 
 export type { SkinAnimationName } from './types'
 
-export type SkinActionName = Exclude<SkinAnimationName, 'idle' | 'walk'>
+export type SkinActionName = Exclude<SkinAnimationName, 'idle' | 'walk' | 'none'>
 
 export const ANIMATION_DURATIONS: Record<SkinActionName, number> = {
   jump: 900,
   wave: 1200,
+}
+
+/** Forward distance travelled when jumping while walking. */
+export const JUMP_FORWARD_DISTANCE = 3.2
+
+/** Normalized forward travel curve for a walking jump (0..1). */
+export function getJumpForwardProgress(progress: number): number {
+  const p = clamp01(progress)
+  return sampleKeyframes(p, [
+    [0, 0],
+    [0.15, 0],
+    [0.74, 1],
+    [1, 1],
+  ])
 }
 
 export interface CharacterPose {
@@ -178,17 +192,17 @@ export function writeJumpPose(pose: CharacterPose, progress: number): void {
 
   const armSwing = sampleKeyframes(p, [
     [0, 0],
-    [0.15, 0.58],
-    [0.42, -1.0],
-    [0.74, -0.45],
-    [0.86, 0.12],
+    [0.15, 0.5],
+    [0.42, -0.78],
+    [0.74, -0.36],
+    [0.86, 0.1],
     [1, 0],
   ])
   const armOut = sampleKeyframes(p, [
     [0, 0],
     [0.15, 0.02],
-    [0.42, 0.62],
-    [0.74, 0.42],
+    [0.42, 0.46],
+    [0.74, 0.32],
     [0.86, 0.05],
     [1, 0],
   ])
@@ -227,8 +241,9 @@ export function writeJumpPose(pose: CharacterPose, progress: number): void {
 }
 
 /**
- * Friendly one-shot wave: lifts the character's right arm (viewer's left) and
- * oscillates it smoothly before lowering back to the idle silhouette.
+ * Friendly one-shot wave: lifts the character's right arm to a relaxed
+ * shoulder-height raise and completes two smooth side-to-side waves without
+ * twisting the head or torso.
  */
 export function writeWavePose(pose: CharacterPose, progress: number): void {
   resetPose(pose)
@@ -236,19 +251,14 @@ export function writeWavePose(pose: CharacterPose, progress: number): void {
 
   const raise = sampleKeyframes(p, [
     [0, 0],
-    [0.16, 1],
-    [0.84, 1],
+    [0.18, 1],
+    [0.82, 1],
     [1, 0],
   ])
-  const wavePhase = Math.max(0, (p - 0.16) / 0.68)
-  const wave =
-    Math.sin(wavePhase * Math.PI * 2 * 2.2) * 0.28 * raise
+  const wavePhase = Math.min(1, Math.max(0, (p - 0.18) / 0.64))
+  const wave = Math.sin(wavePhase * Math.PI * 2 * 2) * 0.18 * raise
 
-  pose.rightArm[2] = -2.15 * raise + wave
-  pose.rightArm[0] = -0.12 * raise
+  pose.rightArm[2] = -1.95 * raise + wave
+  pose.rightArm[0] = -0.2 * raise
   pose.leftArm[2] = 0.055
-  pose.leftArm[0] = 0
-  pose.head[2] = 0.08 * raise
-  pose.head[0] = -0.04 * raise
-  pose.body[2] = -0.02 * raise
 }
