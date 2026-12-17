@@ -9,13 +9,11 @@ import {
 import type { CharacterBox, CharacterPartId } from './geometry'
 import {
   ANIMATION_DURATIONS,
-  JUMP_FORWARD_DISTANCE,
   blendPose,
   copyPose,
   createPose,
   dampPose,
   getActionBlendWeight,
-  getJumpForwardProgress,
   getPoseRotation,
   resetPose,
   writeIdlePose,
@@ -143,10 +141,7 @@ export class SkinViewer3D {
     name: SkinActionName
     elapsedMs: number
     forward: boolean
-    forwardStart: number
   } | null = null
-  private travelZ = 0
-  private travelTargetZ = 0
 
   private interacting = false
   private visible = true
@@ -289,8 +284,9 @@ export class SkinViewer3D {
    *
    * Supported names: `"jump"`, `"wave"`, `"walk"`, `"idle"` (`"stop"` alias),
    * and `"none"` (`"off"` alias, disables even the idle animation). A jump
-   * event during an active jump is skipped. Jumping while walking carries the
-   * character forward. Returns `true` when the event was recognized.
+   * event during an active jump is skipped. Jumping while walking uses a
+   * forward-leaping pose without moving the model out of frame. Returns `true`
+   * when the event was recognized.
    */
   trigger(event: string): boolean {
     if (this.disposed) return false
@@ -311,7 +307,6 @@ export class SkinViewer3D {
         name,
         elapsedMs: 0,
         forward: name === 'jump' && this.baseMotion === 'walk',
-        forwardStart: this.travelTargetZ,
       }
       this.emitEvent({ type: 'animationstart', animation: name })
       return true
@@ -336,7 +331,6 @@ export class SkinViewer3D {
         this.emitEvent({ type: 'animationend', animation: 'walk' })
       }
       this.baseMotion = 'idle'
-      this.travelTargetZ = 0
       return true
     }
 
@@ -352,7 +346,6 @@ export class SkinViewer3D {
         this.emitEvent({ type: 'animationend', animation: 'walk' })
       }
       this.baseMotion = 'none'
-      this.travelTargetZ = 0
       return true
     }
 
@@ -730,12 +723,7 @@ export class SkinViewer3D {
       const duration = ANIMATION_DURATIONS[action.name]
       const progress = Math.min(1, action.elapsedMs / duration)
       if (action.name === 'jump') {
-        writeJumpPose(this.actionPose, progress)
-        if (action.forward) {
-          this.travelTargetZ =
-            action.forwardStart +
-            JUMP_FORWARD_DISTANCE * getJumpForwardProgress(progress)
-        }
+        writeJumpPose(this.actionPose, progress, action.forward)
       } else {
         writeWavePose(this.actionPose, progress)
       }
@@ -755,10 +743,7 @@ export class SkinViewer3D {
     }
 
     dampPose(this.currentPose, this.targetPose, 20, dt)
-    this.travelZ = THREE.MathUtils.damp(this.travelZ, this.travelTargetZ, 10, dt)
     this.root.position.y = this.currentPose.rootY
-    this.root.position.x = Math.sin(this.root.rotation.y) * this.travelZ
-    this.root.position.z = Math.cos(this.root.rotation.y) * this.travelZ
 
     for (const id of CHARACTER_PART_IDS) {
       const node = this.partGroups.get(id)

@@ -10,20 +10,6 @@ export const ANIMATION_DURATIONS: Record<SkinActionName, number> = {
   wave: 1200,
 }
 
-/** Forward distance travelled when jumping while walking. */
-export const JUMP_FORWARD_DISTANCE = 3.2
-
-/** Normalized forward travel curve for a walking jump (0..1). */
-export function getJumpForwardProgress(progress: number): number {
-  const p = clamp01(progress)
-  return sampleKeyframes(p, [
-    [0, 0],
-    [0.15, 0],
-    [0.74, 1],
-    [1, 1],
-  ])
-}
-
 export interface CharacterPose {
   rootY: number
   head: [number, number, number]
@@ -228,10 +214,16 @@ export function writeWalkPose(pose: CharacterPose, time: number): void {
 }
 
 /**
- * Smooth hop: short anticipation crouch, outward arm swing at takeoff, a soft
- * arc through the air, and a compressed landing that eases back to idle.
+ * Smooth hop: short anticipation crouch, takeoff, a soft arc through the air,
+ * and a compressed landing that eases back to idle. When `forward` is true
+ * (jump triggered while walking), the pose leans into a forward leap with a
+ * running stride instead of translating the model out of frame.
  */
-export function writeJumpPose(pose: CharacterPose, progress: number): void {
+export function writeJumpPose(
+  pose: CharacterPose,
+  progress: number,
+  forward = false,
+): void {
   resetPose(pose)
   const p = clamp01(progress)
 
@@ -261,6 +253,54 @@ export function writeJumpPose(pose: CharacterPose, progress: number): void {
     [0.86, 0.05],
     [1, 0],
   ])
+
+  const bodyLean = sampleKeyframes(p, [
+    [0, 0],
+    [0.15, 0.13],
+    [0.42, -0.07],
+    [0.74, 0.05],
+    [0.86, 0.11],
+    [1, 0],
+  ])
+  const headTilt = sampleKeyframes(p, [
+    [0, 0],
+    [0.15, -0.05],
+    [0.42, -0.15],
+    [0.74, 0.04],
+    [0.86, 0.05],
+    [1, 0],
+  ])
+
+  if (forward) {
+    const stride = sampleKeyframes(p, [
+      [0, 0],
+      [0.15, 0.1],
+      [0.42, 0.52],
+      [0.74, 0.24],
+      [0.86, 0.05],
+      [1, 0],
+    ])
+    const forwardLean = sampleKeyframes(p, [
+      [0, 0],
+      [0.15, 0.1],
+      [0.42, 0.26],
+      [0.74, 0.16],
+      [0.86, 0.08],
+      [1, 0],
+    ])
+
+    // Opposing stride: right leg leads, left arm leads, torso leans forward.
+    pose.rightLeg[0] = -stride
+    pose.leftLeg[0] = stride * 0.82
+    pose.rightArm[0] = stride * 0.72
+    pose.leftArm[0] = -stride * 0.9
+    pose.rightArm[2] = -armOut * 0.55
+    pose.leftArm[2] = armOut * 0.55
+    pose.body[0] = bodyLean + forwardLean
+    pose.head[0] = headTilt - forwardLean * 0.35
+    return
+  }
+
   pose.rightArm[0] = armSwing
   pose.leftArm[0] = armSwing
   pose.rightArm[2] = -armOut
@@ -277,22 +317,8 @@ export function writeJumpPose(pose: CharacterPose, progress: number): void {
   pose.rightLeg[0] = legSwing
   pose.leftLeg[0] = legSwing * 0.8
 
-  pose.body[0] = sampleKeyframes(p, [
-    [0, 0],
-    [0.15, 0.13],
-    [0.42, -0.07],
-    [0.74, 0.05],
-    [0.86, 0.11],
-    [1, 0],
-  ])
-  pose.head[0] = sampleKeyframes(p, [
-    [0, 0],
-    [0.15, -0.05],
-    [0.42, -0.15],
-    [0.74, 0.04],
-    [0.86, 0.05],
-    [1, 0],
-  ])
+  pose.body[0] = bodyLean
+  pose.head[0] = headTilt
 }
 
 /**

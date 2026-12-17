@@ -147,7 +147,7 @@ The viewer runs a subtle idle breathing loop by default and accepts animation co
 | Event / animation | Behavior |
 | --- | --- |
 | `idle` (default) | Gentle breathing, arm sway, and head movement loop. |
-| `jump` | One-shot smooth hop with anticipation, takeoff, airborne arc, and landing (~900 ms). Repeated jump events while jumping are skipped; jumping while walking carries the avatar forward. |
+| `jump` | One-shot smooth hop with anticipation, takeoff, airborne arc, and landing (~900 ms). Repeated jump events while jumping are skipped; jumping while walking uses a forward-leaning stride pose while staying centered. |
 | `walk` | Looping in-place Minecraft-style walk cycle with opposite arm/leg swings. |
 | `wave` | One-shot friendly shoulder-height arm wave (~1200 ms). |
 | `idle` / `stop` | Cancels jump/wave/walk and returns to the idle loop. |
@@ -173,7 +173,7 @@ const unsubscribe = viewer.on('animationstart', (event) => {
 viewer.on('*', (event) => console.log(event))
 unsubscribe()
 viewer.trigger('walk')
-viewer.trigger('jump') // hops forward while walking
+viewer.trigger('jump') // forward-leaping stride pose while walking
 viewer.trigger('idle')
 viewer.trigger('none') // freeze completely, no idle motion
 ```

@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   ANIMATION_DURATIONS,
-  JUMP_FORWARD_DISTANCE,
   blendPose,
   createPose,
   dampPose,
   getActionBlendWeight,
-  getJumpForwardProgress,
   getPoseRotation,
   resetPose,
   writeIdlePose,
@@ -103,17 +101,27 @@ describe('procedural animations', () => {
     expect(pose.body).toEqual([0, 0, 0])
   })
 
-  it('ramps a smooth forward offset for walking jumps', () => {
-    expect(JUMP_FORWARD_DISTANCE).toBeGreaterThan(0)
-    expect(getJumpForwardProgress(0)).toBe(0)
-    expect(getJumpForwardProgress(0.15)).toBeCloseTo(0)
-    expect(getJumpForwardProgress(1)).toBe(1)
-    let previous = -1
-    for (let p = 0.15; p <= 0.74; p += 0.05) {
-      const value = getJumpForwardProgress(p)
-      expect(value).toBeGreaterThanOrEqual(previous)
-      previous = value
-    }
+  it('adds a forward-leaning stride pose for walking jumps without translation', () => {
+    const vertical = createPose()
+    const forward = createPose()
+    writeJumpPose(vertical, 0.42, false)
+    writeJumpPose(forward, 0.42, true)
+    expectFinitePose(forward)
+
+    // Same vertical hop, but the forward jump leans and strides in place.
+    expect(forward.rootY).toBeCloseTo(vertical.rootY)
+    expect(forward.body[0]).toBeGreaterThan(vertical.body[0])
+    expect(forward.rightLeg[0]).toBeLessThan(0)
+    expect(forward.leftLeg[0]).toBeGreaterThan(0)
+    expect(forward.rightArm[0]).toBeGreaterThan(0)
+    expect(forward.leftArm[0]).toBeLessThan(0)
+
+    writeJumpPose(forward, 0, true)
+    expect(forward.body[0]).toBeCloseTo(0)
+    expect(forward.rightLeg[0]).toBeCloseTo(0)
+    writeJumpPose(forward, 1, true)
+    expect(forward.body[0]).toBeCloseTo(0)
+    expect(forward.rightLeg[0]).toBeCloseTo(0)
   })
 
   it('damps toward a target pose and exposes part rotations', () => {
