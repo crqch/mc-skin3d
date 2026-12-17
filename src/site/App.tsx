@@ -80,6 +80,8 @@ const viewer = createSkinViewer(container, {
 
 viewer.setSkin(nextSkin)
 viewer.setCharacterOptions({ slim: false, mode: 'wireframe' })
+viewer.on('animationstart', (event) => console.log(event.animation))
+viewer.trigger('jump')
 
 // Later:
 viewer.dispose()`
@@ -90,21 +92,21 @@ const USAGE_EXAMPLES = [
     label: 'React',
     filename: 'ProfileSkin.tsx',
     code: USAGE_CODE,
-    note: 'The optional React wrapper lives at mc-skin3d/react. In Next.js App Router it is marked as a client entry.',
+    note: 'The optional React wrapper lives at mc-skin3d/react. Pass onEvent and use a ref to trigger jump, walk, or wave animations.',
   },
   {
     id: 'vue',
     label: 'Vue',
     filename: 'ProfileSkin.vue',
     code: VUE_CODE,
-    note: 'The Vue 3 wrapper lives at mc-skin3d/vue. It emits load and error events and supports class/style fallthrough.',
+    note: 'The Vue 3 wrapper lives at mc-skin3d/vue. It emits load, error, animationstart, and animationend events and exposes trigger methods through a ref.',
   },
   {
     id: 'svelte',
     label: 'Svelte',
     filename: 'ProfileSkin.svelte',
     code: SVELTE_CODE,
-    note: 'The Svelte 5 wrapper lives at mc-skin3d/svelte. Pass onLoad / onError callbacks and className or class.',
+    note: 'The Svelte 5 wrapper lives at mc-skin3d/svelte. Pass onEvent and call exported trigger / playAnimation methods through bind:this or mount().',
   },
   {
     id: 'vanilla',
@@ -120,7 +122,7 @@ const FEATURES = [
     icon: Zap,
     title: 'Smooth by design',
     description:
-      'Frame-rate independent auto-spin, delta-timed pose transitions, and cancelled texture crossfades for rapid skin changes.',
+      'Idle breathing, event-driven jump, walk, and wave animations, frame-rate independent spin, and smooth skin crossfades.',
   },
   {
     icon: Layers,
@@ -211,6 +213,13 @@ const VIEWER_PROPS = [
     defaultValue: '—',
     description: 'Called when a skin source fails to load or is not a valid skin image.',
   },
+  {
+    name: 'onEvent',
+    type: '(event: SkinViewerEvent) => void',
+    defaultValue: '—',
+    description:
+      'Called with animation lifecycle events (animationstart / animationend) and their animation name.',
+  },
 ] as const
 
 const CHARACTER_OPTIONS = [
@@ -248,6 +257,32 @@ const CORE_API = [
     type: '(options?: CharacterOptions) => void',
     defaultValue: '—',
     description: 'Replaces character and camera options without recreating the WebGL context.',
+  },
+  {
+    name: 'trigger',
+    type: '(event: string) => boolean',
+    defaultValue: '—',
+    description:
+      'Triggers an animation event: jump, walk, wave, or idle/stop. Returns true when recognized.',
+  },
+  {
+    name: 'playAnimation',
+    type: '(animation: SkinAnimationName) => void',
+    defaultValue: '—',
+    description: 'Typed convenience wrapper around trigger().',
+  },
+  {
+    name: 'on',
+    type: '(type, listener) => () => void',
+    defaultValue: '—',
+    description:
+      'Subscribes to animationstart / animationend events (or * for all) and returns an unsubscribe function.',
+  },
+  {
+    name: 'off',
+    type: '(type, listener) => void',
+    defaultValue: '—',
+    description: 'Removes a previously registered event listener.',
   },
   {
     name: 'setDpr',

@@ -11,6 +11,7 @@ Framework-agnostic 3D Minecraft skin viewer built on [Three.js](https://threejs.
 - Inner and outer skin layers with smooth alpha-tested transitions, including transparent body parts
 - Classic and slim (Alex) arm models, with corrected left/right UV mapping and seam-safe atlas UVs
 - Smooth pose transitions, multi-layer interrupted crossfades, and frame-rate independent auto-spin
+- Always-on idle breathing plus event-driven jump, walk, and wave animations with lifecycle events
 - Damped orbit / zoom / pan controls, wireframe mode, expanded pose, adjustable outer layer depth
 - Strict TypeScript, ESM + CJS builds, no required CSS, cleans up WebGL resources on unmount, and pauses rendering while offscreen
 - Includes a docs website and live playground in this repository
@@ -89,7 +90,7 @@ defineProps<{ skin: string }>()
 </template>
 ```
 
-The Vue wrapper accepts the same props as the React wrapper (except `onLoad` / `onError` are `load` / `error` events). `class` and `style` attributes fall through onto the viewer wrapper.
+The Vue wrapper accepts the same props as the React wrapper (except `onLoad` / `onError` are `load` / `error` events). It also emits `animationstart` / `animationend`, forwards `onEvent`, and exposes `trigger` / `playAnimation` through a template ref. `class` and `style` attributes fall through onto the viewer wrapper.
 
 ## Svelte usage
 
@@ -110,7 +111,7 @@ The Vue wrapper accepts the same props as the React wrapper (except `onLoad` / `
 />
 ```
 
-The Svelte 5 component is written in plain JavaScript (no TypeScript preprocessor required) and accepts `skin`, `base64`, `width`, `height`, `characterOptions`, `dpr`, `ariaLabel`, `className` / `class`, `style`, `onLoad`, and `onError`. TypeScript declarations are included.
+The Svelte 5 component is written in plain JavaScript (no TypeScript preprocessor required) and accepts `skin`, `base64`, `width`, `height`, `characterOptions`, `dpr`, `ariaLabel`, `className` / `class`, `style`, `onLoad`, `onError`, and `onEvent`. Exported component methods `trigger(event)` and `playAnimation(name)` are available through `bind:this` or the value returned by `mount()`. TypeScript declarations are included.
 
 ## Vanilla / framework-agnostic usage
 
@@ -135,8 +136,50 @@ const viewer = createSkinViewer(container, {
 viewer.setSkin(nextSkin)
 viewer.setCharacterOptions({ slim: false, mode: 'wireframe' })
 viewer.setDpr([1, 2])
+viewer.trigger('jump')
 viewer.dispose()
 ```
+
+## Animations & events
+
+The viewer runs a subtle idle breathing loop by default and accepts animation commands through `trigger(event)` / `playAnimation(name)`:
+
+| Event / animation | Behavior |
+| --- | --- |
+| `idle` (default) | Gentle breathing, arm sway, and head movement loop. |
+| `jump` | One-shot smooth hop with anticipation, takeoff, airborne arc, and landing (~900 ms). |
+| `walk` | Looping in-place Minecraft-style walk cycle with opposite arm/leg swings. |
+| `wave` | One-shot friendly arm wave (~1200 ms). |
+| `idle` / `stop` | Cancels jump/wave/walk and returns to the idle loop. |
+
+```ts
+import { createSkinViewer } from 'mc-skin3d'
+
+const viewer = createSkinViewer(container, {
+  skin: skinData,
+  onEvent: (event) => {
+    // { type: 'animationstart' | 'animationend', animation: 'jump' | 'walk' | 'wave' }
+    console.log(event.type, event.animation)
+  },
+})
+
+viewer.trigger('jump')
+viewer.playAnimation('wave')
+
+const unsubscribe = viewer.on('animationstart', (event) => {
+  console.log('started', event.animation)
+})
+viewer.on('*', (event) => console.log(event))
+unsubscribe()
+viewer.trigger('walk')
+viewer.trigger('idle')
+```
+
+`onEvent` receives every animation lifecycle event; `on(type, listener)` / `off(type, listener)` support `animationstart`, `animationend`, and `'*'`.
+
+- **React**: pass `onEvent`, and use a `ref` typed as `SkinViewerHandle` for `trigger` / `playAnimation`.
+- **Vue**: pass `:on-event`, listen with `@animationstart` / `@animationend`, or call exposed `trigger` / `playAnimation` through a template ref.
+- **Svelte**: pass `onEvent`, and call exported `trigger` / `playAnimation` via `bind:this` or the mounted component instance.
 
 `skin` can be:
 
@@ -161,6 +204,7 @@ Skin images must be square and at least 64×64 (multiples of 64 are supported fo
 | `ariaLabel` | `string` | `"3D Minecraft skin viewer"` | Accessible label for the viewer wrapper. |
 | `onLoad` | `() => void` | — | Called after a skin texture loads successfully. |
 | `onError` | `(error: Error) => void` | — | Called when a skin source fails to load or is invalid. |
+| `onEvent` | `(event: SkinViewerEvent) => void` | — | Called with animation lifecycle events (`animationstart` / `animationend`). |
 
 ## `characterOptions`
 
@@ -190,7 +234,7 @@ Exports from `mc-skin3d`:
 - `DEFAULT_CHARACTER_OPTIONS`, `resolveCharacterOptions(options?)` — defaults and validation helpers.
 - TypeScript types: `CharacterOptions`, `ResolvedCharacterOptions`, `SkinViewer3DOptions`, `SkinViewerMode`.
 
-Constructor options (`SkinViewer3DOptions`): `skin`, `characterOptions`, `dpr`, `onLoad`, `onError`.
+Constructor options (`SkinViewer3DOptions`): `skin`, `characterOptions`, `dpr`, `onLoad`, `onError`, `onEvent`.
 
 Instance methods:
 
@@ -199,6 +243,10 @@ Instance methods:
 | `setSkin(skin)` | Load a new skin with a smooth crossfade from the current skin. |
 | `setCharacterOptions(options?)` | Replace character and camera options without recreating the WebGL context. |
 | `setDpr(dpr?)` | Update pixel ratio or clamp range. |
+| `trigger(event)` | Trigger an animation event: `jump`, `walk`, `wave`, or `idle` / `stop`. |
+| `playAnimation(name)` | Typed wrapper around `trigger`. |
+| `on(type, listener)` | Subscribe to `animationstart` / `animationend` (or `*`); returns an unsubscribe function. |
+| `off(type, listener)` | Remove an event listener. |
 | `resize()` | Re-measure the container and update renderer/camera sizing. |
 | `getCharacterOptions()` | Return a copy of resolved options. |
 | `dispose()` | Stop rendering, remove the canvas, and free geometries, textures, materials, and the WebGL context. |

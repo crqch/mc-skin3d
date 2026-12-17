@@ -9,7 +9,10 @@ import {
 } from 'react'
 import type { ChangeEvent } from 'react'
 import { DEFAULT_CHARACTER_OPTIONS } from '../lib/options'
-import type { ResolvedCharacterOptions } from '../lib/types'
+import type {
+  ResolvedCharacterOptions,
+  SkinViewerHandle,
+} from '../lib/types'
 import { CodeBlock } from './CodeBlock'
 import { SKIN_PRESETS } from './skins'
 
@@ -22,6 +25,13 @@ const VIEW_ANGLES: ReadonlyArray<{ label: string; position: [number, number, num
   { label: 'Side', position: [50, 0, 0] },
   { label: 'Back', position: [0, 0, -50] },
 ]
+
+const MOTION_ACTIONS = [
+  { id: 'jump', label: 'Jump' },
+  { id: 'walk', label: 'Walk' },
+  { id: 'wave', label: 'Wave' },
+  { id: 'idle', label: 'Idle' },
+] as const
 
 function toDataUrl(raw: string): string {
   return raw.startsWith('data:') ? raw : `data:image/png;base64,${raw}`
@@ -124,6 +134,8 @@ export function DemoPlayground() {
     data: SKIN_PRESETS[0]!.data,
   }))
   const [error, setError] = useState<string | null>(null)
+  const [lastEvent, setLastEvent] = useState<string | null>(null)
+  const viewerRef = useRef<SkinViewerHandle | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const updateOption = useCallback(
@@ -205,12 +217,16 @@ export function DemoPlayground() {
               <div className="w-full max-w-[520px]">
                 <Suspense fallback={<ViewerSkeleton />}>
                   <SkinViewer3D
+                    ref={viewerRef}
                     skin={activeSkin.data}
                     width="100%"
                     height={600}
                     characterOptions={options}
                     onLoad={() => setError(null)}
                     onError={(loadError) => setError(loadError.message)}
+                    onEvent={(event) =>
+                      setLastEvent(`${event.type} · ${event.animation}`)
+                    }
                   />
                 </Suspense>
               </div>
@@ -324,6 +340,30 @@ export function DemoPlayground() {
                   checked={options.allowPan}
                   onChange={(value) => updateOption('allowPan', value)}
                 />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-[13px] font-semibold text-bone">Motion</h3>
+                <span
+                  aria-live="polite"
+                  className="truncate font-mono text-[10px] text-faint"
+                >
+                  {lastEvent ?? 'idle loop'}
+                </span>
+              </div>
+              <div className="grid grid-cols-4 gap-1 rounded-lg border border-hairline bg-raised/60 p-1">
+                {MOTION_ACTIONS.map((action) => (
+                  <button
+                    key={action.id}
+                    type="button"
+                    onClick={() => viewerRef.current?.trigger(action.id)}
+                    className="min-h-[38px] rounded-md px-2 py-1.5 text-xs text-mist transition-colors hover:bg-canvas hover:text-bone"
+                  >
+                    {action.label}
+                  </button>
+                ))}
               </div>
             </div>
 

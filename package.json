@@ -1,7 +1,7 @@
 {
   "name": "mc-skin3d",
   "version": "0.1.0",
-  "description": "Framework-agnostic 3D Minecraft skin viewer built on Three.js, with optional React, Vue, and Svelte wrappers.",
+  "description": "Framework-agnostic 3D Minecraft skin viewer with smooth idle and event-driven animations, built on Three.js with optional React, Vue, and Svelte wrappers.",
   "license": "GPL-3.0-only",
   "author": {
     "name": "crqch",
@@ -19,6 +19,7 @@
     "minecraft",
     "skin",
     "skin-viewer",
+    "animation",
     "3d",
     "three",
     "threejs",
