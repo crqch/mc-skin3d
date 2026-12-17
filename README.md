@@ -1,0 +1,248 @@
+# mc-skin3d
+
+[![CI](https://github.com/crqch/mc-skin3d/actions/workflows/ci.yml/badge.svg)](https://github.com/crqch/mc-skin3d/actions/workflows/ci.yml)
+[![license](https://img.shields.io/badge/license-GPLv3-blue.svg)](./LICENSE)
+
+Framework-agnostic 3D Minecraft skin viewer built on [Three.js](https://threejs.org/), with optional React, Vue, and Svelte wrappers.
+
+- Dependency-light core: only `three` is required at runtime
+- Optional wrappers at `mc-skin3d/react`, `mc-skin3d/vue`, and `mc-skin3d/svelte`
+- Pixel-perfect textures (`NearestFilter`, sRGB color space)
+- Inner and outer skin layers with smooth alpha-tested transitions, including transparent body parts
+- Classic and slim (Alex) arm models, with corrected left/right UV mapping and seam-safe atlas UVs
+- Smooth pose transitions, multi-layer interrupted crossfades, and frame-rate independent auto-spin
+- Damped orbit / zoom / pan controls, wireframe mode, expanded pose, adjustable outer layer depth
+- Strict TypeScript, ESM + CJS builds, no required CSS, cleans up WebGL resources on unmount, and pauses rendering while offscreen
+- Includes a docs website and live playground in this repository
+
+## Installation
+
+The framework-agnostic core needs only Three.js:
+
+```bash
+npm install mc-skin3d three
+```
+
+For the optional framework wrappers, install your framework alongside the core:
+
+```bash
+# React 19
+npm install mc-skin3d three react react-dom
+
+# Vue 3.5+
+npm install mc-skin3d three vue
+
+# Svelte 5+
+npm install mc-skin3d three svelte
+```
+
+Peer requirements:
+
+- `three` >= 0.159 (required)
+- `react` / `react-dom` >= 19 (optional, `mc-skin3d/react`)
+- `vue` >= 3.5 (optional, `mc-skin3d/vue`)
+- `svelte` >= 5 (optional, `mc-skin3d/svelte`)
+
+## React usage
+
+```tsx
+'use client'
+
+import { SkinViewer3D } from 'mc-skin3d/react'
+
+export function ProfileSkin({ skin }: { skin: string }) {
+  return (
+    <SkinViewer3D
+      skin={skin}
+      width={400}
+      height={500}
+      characterOptions={{
+        slim: true,
+        autoSpin: true,
+        outerLayerDepth: 0.5,
+      }}
+    />
+  )
+}
+```
+
+The `mc-skin3d/react` entry is marked with `'use client'`. In Next.js App Router, render it from a client component.
+
+## Vue usage
+
+```vue
+<script setup lang="ts">
+import { SkinViewer3D } from 'mc-skin3d/vue'
+
+defineProps<{ skin: string }>()
+</script>
+
+<template>
+  <SkinViewer3D
+    :skin="skin"
+    :width="400"
+    :height="500"
+    :character-options="{ slim: true, autoSpin: true, outerLayerDepth: 0.5 }"
+    @load="() => console.log('loaded')"
+    @error="(error) => console.error(error)"
+  />
+</template>
+```
+
+The Vue wrapper accepts the same props as the React wrapper (except `onLoad` / `onError` are `load` / `error` events). `class` and `style` attributes fall through onto the viewer wrapper.
+
+## Svelte usage
+
+```svelte
+<script>
+  import SkinViewer3D from 'mc-skin3d/svelte'
+
+  let { skin } = $props()
+</script>
+
+<SkinViewer3D
+  {skin}
+  width={400}
+  height={500}
+  characterOptions={{ slim: true, autoSpin: true, outerLayerDepth: 0.5 }}
+  onLoad={() => console.log('loaded')}
+  onError={(error) => console.error(error)}
+/>
+```
+
+The Svelte 5 component is written in plain JavaScript (no TypeScript preprocessor required) and accepts `skin`, `base64`, `width`, `height`, `characterOptions`, `dpr`, `ariaLabel`, `className` / `class`, `style`, `onLoad`, and `onError`. TypeScript declarations are included.
+
+## Vanilla / framework-agnostic usage
+
+The `mc-skin3d` core works with any framework or plain DOM. Give the container a size with CSS; the viewer appends a WebGL canvas that fills it.
+
+```ts
+import { createSkinViewer } from 'mc-skin3d'
+
+const container = document.querySelector<HTMLElement>('#skin')!
+
+const viewer = createSkinViewer(container, {
+  skin: skinData,
+  characterOptions: {
+    slim: true,
+    autoSpin: true,
+    outerLayerDepth: 0.5,
+  },
+  onLoad: () => console.log('skin loaded'),
+  onError: (error) => console.error(error),
+})
+
+viewer.setSkin(nextSkin)
+viewer.setCharacterOptions({ slim: false, mode: 'wireframe' })
+viewer.setDpr([1, 2])
+viewer.dispose()
+```
+
+`skin` can be:
+
+- a raw base64 PNG string (the React wrapper also still accepts the deprecated `base64` prop),
+- a `data:image/png;base64,...` data URL, or
+- a remote/blob URL to a PNG.
+
+Skin images must be square and at least 64×64 (multiples of 64 are supported for HD skins). Remote images need CORS headers that allow anonymous reads (`crossOrigin="anonymous"` is set automatically).
+
+## React props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `skin` | `string` | — | Skin source (raw base64, data URL, or remote/blob URL). Required unless `base64` is used. |
+| `base64` | `string` | — | Deprecated alias for `skin`. |
+| `width` | `number \| string` | `400` | Viewer width. Numbers are treated as pixels. |
+| `height` | `number \| string` | `500` | Viewer height. Numbers are treated as pixels. |
+| `characterOptions` | `CharacterOptions` | `{}` | Character, animation, and camera options. |
+| `className` | `string` | — | Class name applied to the viewer wrapper. |
+| `style` | `CSSProperties` | — | Inline styles merged onto the viewer wrapper. |
+| `dpr` | `number \| [number, number]` | `[1, 2]` | Device pixel ratio or clamp range. |
+| `ariaLabel` | `string` | `"3D Minecraft skin viewer"` | Accessible label for the viewer wrapper. |
+| `onLoad` | `() => void` | — | Called after a skin texture loads successfully. |
+| `onError` | `(error: Error) => void` | — | Called when a skin source fails to load or is invalid. |
+
+## `characterOptions`
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `slim` | `boolean` | `false` | Use the 3-pixel-wide slim arm model (Alex). |
+| `mode` | `"normal" \| "wireframe"` | `"normal"` | Render the textured skin or a wireframe view. |
+| `characterExpanded` | `boolean` | `false` | Move head and limbs into the expanded pose. |
+| `outerLayerDepth` | `number` | `0.5` | Extra total size added to outer layer boxes. |
+| `transitionDuration` | `number` | `500` | Crossfade duration in ms when the skin changes. |
+| `autoSpin` | `boolean` | `true` | Rotate the character while the user is not interacting. |
+| `spinSpeed` | `number` | `0.5` | Auto-spin speed in radians per second. |
+| `allowRotate` | `boolean` | `true` | Allow rotating the camera by dragging. |
+| `allowZoom` | `boolean` | `true` | Allow zooming with the wheel or pinch gesture. |
+| `allowPan` | `boolean` | `false` | Allow panning the camera. |
+| `orbitDampingFactor` | `number` | `0.05` | OrbitControls damping factor between 0 and 1. |
+| `cameraPos` | `[number, number, number]` | `[0, 0, 50]` | Initial camera position. |
+
+Numeric options are validated at runtime: invalid values fall back to defaults, and out-of-range values are clamped. Options left out of `setCharacterOptions` revert to their defaults.
+
+## Core API
+
+Exports from `mc-skin3d`:
+
+- `createSkinViewer(container, options?)` — creates and mounts a viewer.
+- `SkinViewer3D` — the viewer class (`new SkinViewer3D(container, options?)`).
+- `DEFAULT_CHARACTER_OPTIONS`, `resolveCharacterOptions(options?)` — defaults and validation helpers.
+- TypeScript types: `CharacterOptions`, `ResolvedCharacterOptions`, `SkinViewer3DOptions`, `SkinViewerMode`.
+
+Constructor options (`SkinViewer3DOptions`): `skin`, `characterOptions`, `dpr`, `onLoad`, `onError`.
+
+Instance methods:
+
+| Method | Description |
+| --- | --- |
+| `setSkin(skin)` | Load a new skin with a smooth crossfade from the current skin. |
+| `setCharacterOptions(options?)` | Replace character and camera options without recreating the WebGL context. |
+| `setDpr(dpr?)` | Update pixel ratio or clamp range. |
+| `resize()` | Re-measure the container and update renderer/camera sizing. |
+| `getCharacterOptions()` | Return a copy of resolved options. |
+| `dispose()` | Stop rendering, remove the canvas, and free geometries, textures, materials, and the WebGL context. |
+
+## Docs website & playground
+
+The repository contains a Vite-powered docs site and interactive playground (preset skins, PNG upload, live option controls, generated JSX, React and Vanilla usage examples). Run it locally:
+
+```bash
+bun install
+bun run dev
+```
+
+Build the site and the library:
+
+```bash
+bun run build       # library -> dist/
+bun run build:docs  # docs website -> dist-docs/
+```
+
+## Development
+
+```bash
+bun install
+bun run typecheck
+bun run test
+bun run build
+```
+
+Project structure:
+
+```text
+src/lib/     Framework-agnostic core (published as mc-skin3d)
+src/react/   Optional React wrapper (published as mc-skin3d/react)
+src/vue/     Optional Vue wrapper (published as mc-skin3d/vue)
+src/svelte/  Optional Svelte wrapper (published as mc-skin3d/svelte)
+src/site/    Docs website and playground
+tests/       Vitest unit and component tests
+```
+
+Publishing is automated by `.github/workflows/publish.yml` when a GitHub release is published. Add an `NPM_TOKEN` repository secret first (or use npm trusted publishing with `id-token: write`). Before publishing manually, `prepublishOnly` runs typecheck, tests, and the library build.
+
+Docs deployment is automated by `.github/workflows/docs.yml` to GitHub Pages when the `master` branch is pushed (enable GitHub Pages with "GitHub Actions" as the source in repository settings).
+
+## License
+
+[GNU General Public License v3.0](./LICENSE) (GPL-3.0-only) © Michał Kosior
