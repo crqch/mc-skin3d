@@ -31,7 +31,15 @@ const MOTION_ACTIONS = [
   { id: 'walk', label: 'Walk' },
   { id: 'wave', label: 'Wave' },
   { id: 'idle', label: 'Idle' },
+  { id: 'none', label: 'None' },
 ] as const
+
+interface ActiveSkin {
+  id: string
+  name: string
+  data: string
+  slim: boolean
+}
 
 function toDataUrl(raw: string): string {
   return raw.startsWith('data:') ? raw : `data:image/png;base64,${raw}`
@@ -127,12 +135,19 @@ function Slider({
 export function DemoPlayground() {
   const [options, setOptions] = useState<ResolvedCharacterOptions>(() => ({
     ...DEFAULT_CHARACTER_OPTIONS,
+    autoSpin: false,
+    slim: SKIN_PRESETS[0]!.slim,
     cameraPos: [...DEFAULT_CHARACTER_OPTIONS.cameraPos],
   }))
-  const [activeSkin, setActiveSkin] = useState<{ name: string; data: string }>(() => ({
+  const [activeSkin, setActiveSkin] = useState<ActiveSkin>(() => ({
+    id: SKIN_PRESETS[0]!.id,
     name: SKIN_PRESETS[0]!.name,
     data: SKIN_PRESETS[0]!.data,
+    slim: SKIN_PRESETS[0]!.slim,
   }))
+  const [skinSlim, setSkinSlim] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(SKIN_PRESETS.map((preset) => [preset.id, preset.slim])),
+  )
   const [error, setError] = useState<string | null>(null)
   const [lastEvent, setLastEvent] = useState<string | null>(null)
   const viewerRef = useRef<SkinViewerHandle | null>(null)
@@ -165,11 +180,15 @@ export function DemoPlayground() {
         return
       }
       setError(null)
-      setActiveSkin({ name: file.name, data: reader.result })
+      const id = `upload:${file.name}:${file.lastModified}:${file.size}`
+      const nextSlim = skinSlim[id] ?? options.slim
+      setActiveSkin({ id, name: file.name, data: reader.result, slim: nextSlim })
+      setSkinSlim((previous) => ({ ...previous, [id]: nextSlim }))
+      setOptions((previous) => ({ ...previous, slim: nextSlim }))
     }
     reader.onerror = () => setError('Could not read that image file.')
     reader.readAsDataURL(file)
-  }, [])
+  }, [options.slim, skinSlim])
 
   const generatedCode = useMemo(
     () => `<SkinViewer3D
@@ -243,7 +262,8 @@ export function DemoPlayground() {
               </div>
               <div className="grid grid-cols-4 gap-2">
                 {SKIN_PRESETS.map((preset) => {
-                  const selected = activeSkin.name === preset.name
+                  const selected = activeSkin.id === preset.id
+                  const presetSlim = skinSlim[preset.id] ?? preset.slim
                   return (
                     <button
                       key={preset.id}
@@ -253,7 +273,16 @@ export function DemoPlayground() {
                       aria-pressed={selected}
                       onClick={() => {
                         setError(null)
-                        setActiveSkin({ name: preset.name, data: preset.data })
+                        setActiveSkin({
+                          id: preset.id,
+                          name: preset.name,
+                          data: preset.data,
+                          slim: presetSlim,
+                        })
+                        setOptions((previous) => ({
+                          ...previous,
+                          slim: presetSlim,
+                        }))
                       }}
                       className={`flex min-h-[68px] flex-col items-center gap-1 rounded-lg border p-1.5 transition-colors ${
                         selected
@@ -308,7 +337,14 @@ export function DemoPlayground() {
                 <Toggle
                   label="Slim arms"
                   checked={options.slim}
-                  onChange={(value) => updateOption('slim', value)}
+                  onChange={(value) => {
+                    updateOption('slim', value)
+                    setSkinSlim((previous) => ({
+                      ...previous,
+                      [activeSkin.id]: value,
+                    }))
+                    setActiveSkin((previous) => ({ ...previous, slim: value }))
+                  }}
                 />
                 <Toggle
                   label="Expanded pose"
@@ -353,13 +389,16 @@ export function DemoPlayground() {
                   {lastEvent ?? 'idle loop'}
                 </span>
               </div>
-              <div className="grid grid-cols-4 gap-1 rounded-lg border border-hairline bg-raised/60 p-1">
+              <div className="grid grid-cols-5 gap-1 rounded-lg border border-hairline bg-raised/60 p-1">
                 {MOTION_ACTIONS.map((action) => (
                   <button
                     key={action.id}
                     type="button"
-                    onClick={() => viewerRef.current?.trigger(action.id)}
-                    className="min-h-[38px] rounded-md px-2 py-1.5 text-xs text-mist transition-colors hover:bg-canvas hover:text-bone"
+                    onClick={() => {
+                      if (action.id === 'none') setLastEvent('motion · none')
+                      viewerRef.current?.trigger(action.id)
+                    }}
+                    className="min-h-[38px] rounded-md px-1.5 py-1.5 text-xs text-mist transition-colors hover:bg-canvas hover:text-bone"
                   >
                     {action.label}
                   </button>
