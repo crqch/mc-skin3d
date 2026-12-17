@@ -147,10 +147,11 @@ The viewer runs a subtle idle breathing loop by default and accepts animation co
 | Event / animation | Behavior |
 | --- | --- |
 | `idle` (default) | Gentle breathing, arm sway, and head movement loop. |
-| `jump` | One-shot smooth hop with anticipation, takeoff, airborne arc, and landing (~900 ms). |
+| `jump` | One-shot smooth hop with anticipation, takeoff, airborne arc, and landing (~900 ms). Repeated jump events while jumping are skipped; jumping while walking carries the avatar forward. |
 | `walk` | Looping in-place Minecraft-style walk cycle with opposite arm/leg swings. |
-| `wave` | One-shot friendly arm wave (~1200 ms). |
+| `wave` | One-shot friendly shoulder-height arm wave (~1200 ms). |
 | `idle` / `stop` | Cancels jump/wave/walk and returns to the idle loop. |
+| `none` / `off` | Stops every animation including idle, leaving the avatar completely still until another animation event is triggered. |
 
 ```ts
 import { createSkinViewer } from 'mc-skin3d'
@@ -172,7 +173,9 @@ const unsubscribe = viewer.on('animationstart', (event) => {
 viewer.on('*', (event) => console.log(event))
 unsubscribe()
 viewer.trigger('walk')
+viewer.trigger('jump') // hops forward while walking
 viewer.trigger('idle')
+viewer.trigger('none') // freeze completely, no idle motion
 ```
 
 `onEvent` receives every animation lifecycle event; `on(type, listener)` / `off(type, listener)` support `animationstart`, `animationend`, and `'*'`.
@@ -243,7 +246,7 @@ Instance methods:
 | `setSkin(skin)` | Load a new skin with a smooth crossfade from the current skin. |
 | `setCharacterOptions(options?)` | Replace character and camera options without recreating the WebGL context. |
 | `setDpr(dpr?)` | Update pixel ratio or clamp range. |
-| `trigger(event)` | Trigger an animation event: `jump`, `walk`, `wave`, or `idle` / `stop`. |
+| `trigger(event)` | Trigger an animation event: `jump`, `walk`, `wave`, `idle` / `stop`, or `none` / `off`. |
 | `playAnimation(name)` | Typed wrapper around `trigger`. |
 | `on(type, listener)` | Subscribe to `animationstart` / `animationend` (or `*`); returns an unsubscribe function. |
 | `off(type, listener)` | Remove an event listener. |

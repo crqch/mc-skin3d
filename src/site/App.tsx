@@ -263,7 +263,7 @@ const CORE_API = [
     type: '(event: string) => boolean',
     defaultValue: '—',
     description:
-      'Triggers an animation event: jump, walk, wave, or idle/stop. Returns true when recognized.',
+      'Triggers an animation event: jump, walk, wave, idle/stop, or none/off (stops all animation). Returns true when recognized.',
   },
   {
     name: 'playAnimation',
