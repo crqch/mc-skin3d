@@ -10,8 +10,11 @@ import type { CharacterBox, CharacterPartId } from './geometry'
 import {
   ANIMATION_DURATIONS,
   JUMP_FORWARD_DISTANCE,
+  blendPose,
+  copyPose,
   createPose,
   dampPose,
+  getActionBlendWeight,
   getJumpForwardProgress,
   getPoseRotation,
   resetPose,
@@ -131,6 +134,8 @@ export class SkinViewer3D {
 
   private readonly currentPose = createPose()
   private readonly targetPose = createPose()
+  private readonly basePose = createPose()
+  private readonly actionPose = createPose()
   private readonly pivotVector = new THREE.Vector3()
   private animationTime = 0
   private baseMotion: 'idle' | 'walk' | 'none' = 'idle'
@@ -708,32 +713,45 @@ export class SkinViewer3D {
     }
 
     this.animationTime += dt
+
+    // The base locomotion loop keeps running underneath one-shot actions so
+    // jump/wave can crossfade in and out without ever snapping the limbs.
+    if (this.baseMotion === 'walk') {
+      writeWalkPose(this.basePose, this.animationTime)
+    } else if (this.baseMotion === 'idle') {
+      writeIdlePose(this.basePose, this.animationTime)
+    } else {
+      resetPose(this.basePose)
+    }
+
     if (this.activeAction) {
       const action = this.activeAction
       action.elapsedMs += dt * 1000
       const duration = ANIMATION_DURATIONS[action.name]
       const progress = Math.min(1, action.elapsedMs / duration)
       if (action.name === 'jump') {
-        writeJumpPose(this.targetPose, progress)
+        writeJumpPose(this.actionPose, progress)
         if (action.forward) {
           this.travelTargetZ =
             action.forwardStart +
             JUMP_FORWARD_DISTANCE * getJumpForwardProgress(progress)
         }
       } else {
-        writeWavePose(this.targetPose, progress)
+        writeWavePose(this.actionPose, progress)
       }
+      blendPose(
+        this.targetPose,
+        this.basePose,
+        this.actionPose,
+        getActionBlendWeight(progress),
+      )
 
       if (action.elapsedMs >= duration) {
         this.activeAction = null
         this.emitEvent({ type: 'animationend', animation: action.name })
       }
-    } else if (this.baseMotion === 'walk') {
-      writeWalkPose(this.targetPose, this.animationTime)
-    } else if (this.baseMotion === 'idle') {
-      writeIdlePose(this.targetPose, this.animationTime)
     } else {
-      resetPose(this.targetPose)
+      copyPose(this.targetPose, this.basePose)
     }
 
     dampPose(this.currentPose, this.targetPose, 20, dt)

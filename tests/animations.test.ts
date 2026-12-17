@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   ANIMATION_DURATIONS,
   JUMP_FORWARD_DISTANCE,
+  blendPose,
   createPose,
   dampPose,
+  getActionBlendWeight,
   getJumpForwardProgress,
   getPoseRotation,
   resetPose,
@@ -126,5 +128,33 @@ describe('procedural animations', () => {
     resetPose(current)
     expect(current.rootY).toBe(0)
     expect(current.head).toEqual([0, 0, 0])
+  })
+
+  it('blends action poses in and out smoothly over the base pose', () => {
+    expect(getActionBlendWeight(0)).toBe(0)
+    expect(getActionBlendWeight(0.14)).toBeCloseTo(1)
+    expect(getActionBlendWeight(0.5)).toBeCloseTo(1)
+    expect(getActionBlendWeight(0.82)).toBeCloseTo(1)
+    expect(getActionBlendWeight(1)).toBe(0)
+
+    const base = createPose()
+    const action = createPose()
+    const out = createPose()
+    base.rightLeg[0] = -0.5
+    base.rootY = 0.1
+    action.rightLeg[0] = 0.3
+    action.rootY = 2
+
+    blendPose(out, base, action, 0)
+    expect(out.rightLeg[0]).toBeCloseTo(-0.5)
+    expect(out.rootY).toBeCloseTo(0.1)
+
+    blendPose(out, base, action, 1)
+    expect(out.rightLeg[0]).toBeCloseTo(0.3)
+    expect(out.rootY).toBeCloseTo(2)
+
+    blendPose(out, base, action, 0.5)
+    expect(out.rightLeg[0]).toBeCloseTo(-0.1)
+    expect(out.rootY).toBeCloseTo(1.05)
   })
 })

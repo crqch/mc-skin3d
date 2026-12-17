@@ -101,6 +101,61 @@ export function dampPose(
   }
 }
 
+export function copyPose(target: CharacterPose, source: CharacterPose): void {
+  target.rootY = source.rootY
+  for (const key of [
+    'head',
+    'body',
+    'rightArm',
+    'leftArm',
+    'rightLeg',
+    'leftLeg',
+  ] as const) {
+    const to = target[key]
+    const from = source[key]
+    to[0] = from[0]
+    to[1] = from[1]
+    to[2] = from[2]
+  }
+}
+
+/** Smoothly crossfades an action overlay (jump / wave) over the base pose. */
+export function blendPose(
+  target: CharacterPose,
+  base: CharacterPose,
+  action: CharacterPose,
+  weight: number,
+): void {
+  const w = clamp01(weight)
+  target.rootY = base.rootY + (action.rootY - base.rootY) * w
+  for (const key of [
+    'head',
+    'body',
+    'rightArm',
+    'leftArm',
+    'rightLeg',
+    'leftLeg',
+  ] as const) {
+    const out = target[key]
+    const from = base[key]
+    const to = action[key]
+    out[0] = from[0] + (to[0] - from[0]) * w
+    out[1] = from[1] + (to[1] - from[1]) * w
+    out[2] = from[2] + (to[2] - from[2]) * w
+  }
+}
+
+/**
+ * Fades one-shot actions in over the first 14% and back out over the final
+ * 18%, so starting/ending a jump while walking never pops the limbs.
+ */
+export function getActionBlendWeight(progress: number): number {
+  const p = clamp01(progress)
+  const fadeIn = smoothstep(p / 0.14)
+  const fadeOut = smoothstep((1 - p) / 0.18)
+  return Math.min(fadeIn, fadeOut)
+}
+
 type Keyframe = readonly [progress: number, value: number]
 
 function clamp01(value: number): number {
