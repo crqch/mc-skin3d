@@ -6,6 +6,8 @@ const { mockCreateSkinViewer, mockViewer } = vi.hoisted(() => {
     setSkin: vi.fn(),
     setCharacterOptions: vi.fn(),
     setDpr: vi.fn(),
+    trigger: vi.fn(() => true),
+    playAnimation: vi.fn(),
     dispose: vi.fn(),
   }
   return {
@@ -26,6 +28,7 @@ interface CapturedOptions {
   dpr?: unknown
   onLoad?: () => void
   onError?: (error: Error) => void
+  onEvent?: (event: { type: string; animation: string }) => void
 }
 
 function lastCall() {
@@ -40,6 +43,9 @@ beforeEach(() => {
   mockViewer.setSkin.mockReset()
   mockViewer.setCharacterOptions.mockReset()
   mockViewer.setDpr.mockReset()
+  mockViewer.trigger.mockReset()
+  mockViewer.trigger.mockReturnValue(true)
+  mockViewer.playAnimation.mockReset()
   mockViewer.dispose.mockReset()
   mockCreateSkinViewer.mockReset()
   mockCreateSkinViewer.mockImplementation(() => mockViewer)
@@ -139,6 +145,30 @@ describe('SkinViewer3D Svelte wrapper', () => {
     expect(target!.querySelector('[role="alert"]')?.textContent).toContain(
       'No WebGL',
     )
+    unmount(component)
+  })
+
+  it('forwards animation events and exposes trigger methods', () => {
+    const onEvent = vi.fn()
+    const component = mount(SkinViewer3D, {
+      target: target!,
+      props: { skin: 'abc', onEvent },
+    })
+    flushSync()
+
+    const options = lastCall()![1]
+    const event = { type: 'animationstart', animation: 'jump' }
+    flushSync(() => options.onEvent?.(event))
+    expect(onEvent).toHaveBeenCalledWith(event)
+
+    const instance = component as unknown as {
+      trigger: (event: string) => boolean
+      playAnimation: (animation: string) => void
+    }
+    expect(instance.trigger('jump')).toBe(true)
+    expect(mockViewer.trigger).toHaveBeenCalledWith('jump')
+    instance.playAnimation('wave')
+    expect(mockViewer.playAnimation).toHaveBeenCalledWith('wave')
     unmount(component)
   })
 

@@ -1,6 +1,8 @@
 import {
+  forwardRef,
   useCallback,
   useEffect,
+  useImperativeHandle,
   useMemo,
   useRef,
   useState,
@@ -9,7 +11,11 @@ import type { CSSProperties } from 'react'
 import { createSkinViewer } from '../lib/SkinViewer3D'
 import type { SkinViewer3D as SkinViewerInstance } from '../lib/SkinViewer3D'
 import { resolveCharacterOptions } from '../lib/options'
-import type { SkinViewerStatusState } from '../lib/types'
+import type {
+  SkinViewerEvent,
+  SkinViewerHandle,
+  SkinViewerStatusState,
+} from '../lib/types'
 import type { SkinViewer3DProps } from './types'
 
 interface ViewerStatus {
@@ -41,7 +47,8 @@ const overlayStyle: CSSProperties = {
 /**
  * React wrapper around the framework-agnostic `SkinViewer3D` core.
  */
-export default function SkinViewer3D(props: SkinViewer3DProps) {
+const SkinViewer3D = forwardRef<SkinViewerHandle, SkinViewer3DProps>(
+  function SkinViewer3D(props, ref) {
   const {
     className,
     style,
@@ -52,6 +59,7 @@ export default function SkinViewer3D(props: SkinViewer3DProps) {
     ariaLabel = '3D Minecraft skin viewer',
     onLoad,
     onError,
+    onEvent,
   } = props
 
   const skin = props.skin ?? props.base64 ?? ''
@@ -72,6 +80,12 @@ export default function SkinViewer3D(props: SkinViewer3DProps) {
   onLoadRef.current = onLoad
   const onErrorRef = useRef(onError)
   onErrorRef.current = onError
+  const onEventRef = useRef(onEvent)
+  onEventRef.current = onEvent
+
+  const handleEvent = useCallback((event: SkinViewerEvent) => {
+    onEventRef.current?.(event)
+  }, [])
 
   const handleLoad = useCallback(() => {
     setStatus((previous) =>
@@ -105,6 +119,7 @@ export default function SkinViewer3D(props: SkinViewer3DProps) {
         dpr,
         onLoad: handleLoad,
         onError: handleError,
+        onEvent: handleEvent,
       })
     } catch (error) {
       const initError =
@@ -142,6 +157,17 @@ export default function SkinViewer3D(props: SkinViewer3DProps) {
     viewerRef.current?.setDpr(dpr)
   }, [dpr])
 
+  useImperativeHandle(
+    ref,
+    () => ({
+      trigger: (event) => viewerRef.current?.trigger(event) ?? false,
+      playAnimation: (animation) => {
+        viewerRef.current?.playAnimation(animation)
+      },
+    }),
+    [],
+  )
+
   const wrapperStyle: CSSProperties = {
     position: 'relative',
     width: toCssSize(width, '400px'),
@@ -175,13 +201,20 @@ export default function SkinViewer3D(props: SkinViewer3DProps) {
       )}
     </div>
   )
-}
+  },
+)
 
+export default SkinViewer3D
 export { SkinViewer3D }
 export type {
   SkinViewer3DProps,
   CharacterOptions,
   ResolvedCharacterOptions,
+  SkinAnimationName,
+  SkinViewerEvent,
+  SkinViewerEventListener,
+  SkinViewerEventType,
+  SkinViewerHandle,
   SkinViewerMode,
 } from './types'
 export type { SkinViewerShellProps } from './types'

@@ -19,11 +19,20 @@ fs.writeFileSync(
 fs.writeFileSync(
   path.join(outputDir, 'index.d.ts'),
   `import type { Component } from 'svelte'
-import type { CharacterOptions } from '../index'
+import type {
+  CharacterOptions,
+  SkinAnimationName,
+  SkinViewerEventListener,
+} from '../index'
 
 export type {
   CharacterOptions,
   ResolvedCharacterOptions,
+  SkinAnimationName,
+  SkinViewerEvent,
+  SkinViewerEventListener,
+  SkinViewerEventType,
+  SkinViewerHandle,
   SkinViewerMode,
 } from '../index'
 
@@ -52,9 +61,16 @@ export interface SkinViewer3DProps {
   onLoad?: () => void
   /** Called when a skin source fails to load or is not a valid skin image. */
   onError?: (error: Error) => void
+  /** Receives animation lifecycle events (\`animationstart\` / \`animationend\`). */
+  onEvent?: SkinViewerEventListener
 }
 
-export declare const SkinViewer3D: Component<SkinViewer3DProps>
+export interface SkinViewer3DExports {
+  trigger(event: string): boolean
+  playAnimation(animation: SkinAnimationName): void
+}
+
+export declare const SkinViewer3D: Component<SkinViewer3DProps, SkinViewer3DExports>
 export default SkinViewer3D
 `,
 )

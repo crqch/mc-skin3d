@@ -3,6 +3,11 @@ export { DEFAULT_CHARACTER_OPTIONS, resolveCharacterOptions } from '../lib/optio
 export type {
   CharacterOptions,
   ResolvedCharacterOptions,
+  SkinAnimationName,
   SkinViewer3DProps,
+  SkinViewerEvent,
+  SkinViewerEventListener,
+  SkinViewerEventType,
+  SkinViewerHandle,
   SkinViewerMode,
 } from './types'

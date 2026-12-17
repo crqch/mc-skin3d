@@ -11,7 +11,12 @@ import type { CSSProperties, PropType, VNode } from 'vue'
 import { createSkinViewer } from '../lib/SkinViewer3D'
 import type { SkinViewer3D as SkinViewerInstance } from '../lib/SkinViewer3D'
 import { resolveCharacterOptions } from '../lib/options'
-import type { CharacterOptions } from '../lib/types'
+import type {
+  CharacterOptions,
+  SkinAnimationName,
+  SkinViewerEvent,
+  SkinViewerEventListener,
+} from '../lib/types'
 
 const overlayStyle: CSSProperties = {
   position: 'absolute',
@@ -72,12 +77,18 @@ export const SkinViewer3D = defineComponent({
       type: Object as PropType<CSSProperties>,
       default: undefined,
     },
+    onEvent: {
+      type: Function as PropType<SkinViewerEventListener>,
+      default: undefined,
+    },
   },
   emits: {
     load: () => true,
     error: (error: Error) => error instanceof Error,
+    animationstart: (event: SkinViewerEvent) => Boolean(event),
+    animationend: (event: SkinViewerEvent) => Boolean(event),
   },
-  setup(props, { attrs, emit }) {
+  setup(props, { attrs, emit, expose }) {
     const mountRef = ref<HTMLDivElement | null>(null)
     const status = ref<'loading' | 'ready' | 'error'>('loading')
     const errorMessage = ref<string | null>(null)
@@ -103,6 +114,12 @@ export const SkinViewer3D = defineComponent({
       emit('error', err)
     }
 
+    const handleEvent = (event: SkinViewerEvent) => {
+      props.onEvent?.(event)
+      if (event.type === 'animationstart') emit('animationstart', event)
+      if (event.type === 'animationend') emit('animationend', event)
+    }
+
     onMounted(() => {
       const mount = mountRef.value
       if (!mount) return
@@ -113,10 +130,18 @@ export const SkinViewer3D = defineComponent({
           dpr: props.dpr,
           onLoad: handleLoad,
           onError: handleError,
+          onEvent: handleEvent,
         })
       } catch (error) {
         handleError(error)
       }
+    })
+
+    expose({
+      trigger: (event: string) => viewer?.trigger(event) ?? false,
+      playAnimation: (animation: SkinAnimationName) => {
+        viewer?.playAnimation(animation)
+      },
     })
 
     watch(source, (next) => {

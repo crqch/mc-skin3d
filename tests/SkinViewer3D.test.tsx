@@ -1,4 +1,5 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
+import { createRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockCreateSkinViewer, mockViewer } = vi.hoisted(() => {
@@ -6,6 +7,8 @@ const { mockCreateSkinViewer, mockViewer } = vi.hoisted(() => {
     setSkin: vi.fn(),
     setCharacterOptions: vi.fn(),
     setDpr: vi.fn(),
+    trigger: vi.fn(() => true),
+    playAnimation: vi.fn(),
     dispose: vi.fn(),
   }
   return {
@@ -26,6 +29,7 @@ interface CapturedOptions {
   dpr?: unknown
   onLoad?: () => void
   onError?: (error: Error) => void
+  onEvent?: (event: { type: string; animation: string }) => void
 }
 
 function lastCall() {
@@ -38,6 +42,9 @@ beforeEach(() => {
   mockViewer.setSkin.mockReset()
   mockViewer.setCharacterOptions.mockReset()
   mockViewer.setDpr.mockReset()
+  mockViewer.trigger.mockReset()
+  mockViewer.trigger.mockReturnValue(true)
+  mockViewer.playAnimation.mockReset()
   mockViewer.dispose.mockReset()
   mockCreateSkinViewer.mockReset()
   mockCreateSkinViewer.mockImplementation(() => mockViewer)
@@ -208,5 +215,23 @@ describe('SkinViewer3D React wrapper', () => {
 
     unmount()
     expect(mockViewer.dispose).toHaveBeenCalledTimes(1)
+  })
+
+  it('forwards animation events and exposes the imperative handle', () => {
+    const ref = createRef<
+      import('../src/react/index').SkinViewerHandle
+    >()
+    const onEvent = vi.fn()
+    render(<SkinViewer3D ref={ref} skin="abc" onEvent={onEvent} />)
+
+    const options = lastCall()![1]
+    const event = { type: 'animationstart', animation: 'jump' }
+    act(() => options.onEvent?.(event))
+    expect(onEvent).toHaveBeenCalledWith(event)
+
+    expect(ref.current?.trigger('jump')).toBe(true)
+    expect(mockViewer.trigger).toHaveBeenCalledWith('jump')
+    ref.current?.playAnimation('wave')
+    expect(mockViewer.playAnimation).toHaveBeenCalledWith('wave')
   })
 })

@@ -19,6 +19,7 @@
     style = undefined,
     onLoad = undefined,
     onError = undefined,
+    onEvent = undefined,
   } = $props()
 
   let status = $state('loading')
@@ -69,6 +70,7 @@
           onLoad?.()
         },
         onError: handleError,
+        onEvent: (event) => onEvent?.(event),
       })
     } catch (error) {
       handleError(error)
@@ -80,6 +82,14 @@
       viewer = null
     }
   })
+
+  export function trigger(event) {
+    return viewer?.trigger(event) ?? false
+  }
+
+  export function playAnimation(animation) {
+    viewer?.playAnimation(animation)
+  }
 
   $effect(() => {
     if (!ready || !viewer) return

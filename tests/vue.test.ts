@@ -7,6 +7,8 @@ const { mockCreateSkinViewer, mockViewer } = vi.hoisted(() => {
     setSkin: vi.fn(),
     setCharacterOptions: vi.fn(),
     setDpr: vi.fn(),
+    trigger: vi.fn(() => true),
+    playAnimation: vi.fn(),
     dispose: vi.fn(),
   }
   return {
@@ -20,7 +22,7 @@ vi.mock('../src/lib/SkinViewer3D', () => ({
 }))
 
 import { SkinViewer3D } from '../src/vue/index'
-import type { CharacterOptions } from '../src/vue/index'
+import type { CharacterOptions, SkinViewerHandle } from '../src/vue/index'
 
 interface CapturedOptions {
   skin?: string
@@ -28,6 +30,7 @@ interface CapturedOptions {
   dpr?: unknown
   onLoad?: () => void
   onError?: (error: Error) => void
+  onEvent?: (event: { type: string; animation: string }) => void
 }
 
 function lastCall() {
@@ -43,6 +46,9 @@ beforeEach(() => {
   mockViewer.setSkin.mockReset()
   mockViewer.setCharacterOptions.mockReset()
   mockViewer.setDpr.mockReset()
+  mockViewer.trigger.mockReset()
+  mockViewer.trigger.mockReturnValue(true)
+  mockViewer.playAnimation.mockReset()
   mockViewer.dispose.mockReset()
   mockCreateSkinViewer.mockReset()
   mockCreateSkinViewer.mockImplementation(() => mockViewer)
@@ -165,6 +171,35 @@ describe('SkinViewer3D Vue wrapper', () => {
     expect(target!.querySelector('[role="alert"]')?.textContent).toContain(
       'No WebGL',
     )
+  })
+
+  it('forwards animation events and exposes trigger methods', async () => {
+    const onEvent = vi.fn()
+    const onAnimationStart = vi.fn()
+    const viewerRef = ref<SkinViewerHandle | null>(null)
+
+    app = createApp({
+      render: () =>
+        h(SkinViewer3D, {
+          ref: viewerRef,
+          skin: 'abc',
+          onEvent,
+          onAnimationstart: onAnimationStart,
+        }),
+    })
+    app.mount(target!)
+
+    const options = lastCall()![1]
+    const event = { type: 'animationstart', animation: 'jump' }
+    options.onEvent?.(event)
+    await nextTick()
+    expect(onEvent).toHaveBeenCalledWith(event)
+    expect(onAnimationStart).toHaveBeenCalledWith(event)
+
+    expect(viewerRef.value?.trigger('jump')).toBe(true)
+    expect(mockViewer.trigger).toHaveBeenCalledWith('jump')
+    viewerRef.value?.playAnimation('wave')
+    expect(mockViewer.playAnimation).toHaveBeenCalledWith('wave')
   })
 
   it('supports base64 alias and prefers skin', () => {

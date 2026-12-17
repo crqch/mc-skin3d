@@ -1,9 +1,17 @@
 import type { CSSProperties } from 'react'
-import type { CharacterOptions } from '../lib/types'
+import type {
+  CharacterOptions,
+  SkinViewerEventListener,
+} from '../lib/types'
 
 export type {
   CharacterOptions,
   ResolvedCharacterOptions,
+  SkinAnimationName,
+  SkinViewerEvent,
+  SkinViewerEventListener,
+  SkinViewerEventType,
+  SkinViewerHandle,
   SkinViewerMode,
 } from '../lib/types'
 
@@ -30,6 +38,8 @@ export interface SkinViewerShellProps {
   onLoad?: () => void
   /** Called when a skin source fails to load or is not a valid skin image. */
   onError?: (error: Error) => void
+  /** Receives animation lifecycle events (`animationstart` / `animationend`). */
+  onEvent?: SkinViewerEventListener
 }
 
 export type SkinViewer3DProps = SkinSourceProps & SkinViewerShellProps
