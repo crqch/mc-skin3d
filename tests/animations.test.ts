@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest'
+import {
+  ANIMATION_DURATIONS,
+  createPose,
+  dampPose,
+  getPoseRotation,
+  resetPose,
+  writeIdlePose,
+  writeJumpPose,
+  writeWalkPose,
+  writeWavePose,
+} from '../src/lib/animations'
+
+function expectFinitePose(pose: ReturnType<typeof createPose>) {
+  expect(Number.isFinite(pose.rootY)).toBe(true)
+  for (const part of [
+    'head',
+    'body',
+    'rightArm',
+    'leftArm',
+    'rightLeg',
+    'leftLeg',
+  ] as const) {
+    for (const value of pose[part]) expect(Number.isFinite(value)).toBe(true)
+  }
+}
+
+describe('procedural animations', () => {
+  it('creates subtle finite idle motion', () => {
+    const pose = createPose()
+    writeIdlePose(pose, 0)
+    expectFinitePose(pose)
+    const base = createPose()
+    writeIdlePose(base, 0)
+
+    let maxRootY = 0
+    let maxLimb = 0
+    for (let t = 0; t < 12; t += 0.3) {
+      writeIdlePose(pose, t)
+      expectFinitePose(pose)
+      maxRootY = Math.max(maxRootY, Math.abs(pose.rootY))
+      maxLimb = Math.max(
+        maxLimb,
+        Math.abs(pose.rightArm[0]),
+        Math.abs(pose.rightArm[2]),
+        Math.abs(pose.head[1]),
+      )
+    }
+    expect(maxRootY).toBeLessThan(0.2)
+    expect(maxLimb).toBeLessThan(0.2)
+    expect(pose).not.toEqual(base)
+  })
+
+  it('animates an in-place walk cycle with opposite limbs', () => {
+    const pose = createPose()
+    writeWalkPose(pose, 0.215)
+    expectFinitePose(pose)
+    expect(pose.rightLeg[0]).not.toBe(0)
+    expect(pose.rightLeg[0]).toBeCloseTo(-pose.leftLeg[0])
+    expect(pose.rightArm[0]).toBeCloseTo(-pose.leftArm[0])
+    expect(pose.rightArm[0]).toBeCloseTo(-pose.rightLeg[0] * (0.48 / 0.58))
+    expect(Math.abs(pose.body[0])).toBeGreaterThan(0)
+  })
+
+  it('starts and ends the jump at rest with a clear airborne peak', () => {
+    const pose = createPose()
+    writeJumpPose(pose, 0)
+    expect(pose.rootY).toBeCloseTo(0)
+    writeJumpPose(pose, 1)
+    expect(pose.rootY).toBeCloseTo(0)
+
+    let peak = 0
+    let peakProgress = 0
+    for (let p = 0; p <= 1.0001; p += 0.01) {
+      writeJumpPose(pose, p)
+      expectFinitePose(pose)
+      if (pose.rootY > peak) {
+        peak = pose.rootY
+        peakProgress = p
+      }
+    }
+    expect(peak).toBeGreaterThan(3)
+    expect(peakProgress).toBeGreaterThan(0.35)
+    expect(peakProgress).toBeLessThan(0.6)
+    expect(ANIMATION_DURATIONS.jump).toBeGreaterThan(500)
+  })
+
+  it('raises and lowers the right arm for a wave', () => {
+    const pose = createPose()
+    writeWavePose(pose, 0)
+    expect(pose.rightArm[2]).toBeCloseTo(0)
+    writeWavePose(pose, 1)
+    expect(pose.rightArm[2]).toBeCloseTo(0)
+    writeWavePose(pose, 0.5)
+    expectFinitePose(pose)
+    expect(pose.rightArm[2]).toBeLessThan(-1.5)
+    expect(pose.rightArm[2]).toBeGreaterThan(-2.6)
+  })
+
+  it('damps toward a target pose and exposes part rotations', () => {
+    const current = createPose()
+    const target = createPose()
+    target.rootY = 2
+    target.head[1] = 0.5
+    dampPose(current, target, 20, 1 / 60)
+    expect(current.rootY).toBeGreaterThan(0)
+    expect(current.rootY).toBeLessThan(2)
+    expect(getPoseRotation(current, 'head')).toBe(current.head)
+    resetPose(current)
+    expect(current.rootY).toBe(0)
+    expect(current.head).toEqual([0, 0, 0])
+  })
+})

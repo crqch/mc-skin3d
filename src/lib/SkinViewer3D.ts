@@ -3,9 +3,21 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import {
   CHARACTER_PART_IDS,
   createCharacterBoxes,
+  getCharacterPartPivot,
   getPartTargetPositions,
 } from './geometry'
 import type { CharacterBox, CharacterPartId } from './geometry'
+import {
+  ANIMATION_DURATIONS,
+  createPose,
+  dampPose,
+  getPoseRotation,
+  writeIdlePose,
+  writeJumpPose,
+  writeWalkPose,
+  writeWavePose,
+} from './animations'
+import type { SkinActionName } from './animations'
 import { createSkinMaterial } from './materials'
 import type { SkinMaterial } from './materials'
 import { resolveCharacterOptions } from './options'
@@ -13,7 +25,11 @@ import { isAbortError, loadSkinTexture } from './texture'
 import type {
   CharacterOptions,
   ResolvedCharacterOptions,
+  SkinAnimationName,
   SkinViewer3DOptions,
+  SkinViewerEvent,
+  SkinViewerEventListener,
+  SkinViewerEventType,
 } from './types'
 
 const MAX_TEXTURE_SLOTS = 4
@@ -87,6 +103,7 @@ export class SkinViewer3D {
 
   private readonly root: THREE.Group
   private readonly partGroups = new Map<CharacterPartId, THREE.Group>()
+  private readonly partBasePositions = new Map<CharacterPartId, THREE.Vector3>()
   private readonly innerMaterial: SkinMaterial
   private readonly outerMaterial: SkinMaterial
   private readonly wireframeMaterial: THREE.MeshNormalMaterial
@@ -96,14 +113,25 @@ export class SkinViewer3D {
   private targets: Record<CharacterPartId, [number, number, number]>
   private readonly onLoad?: () => void
   private readonly onError?: (error: Error) => void
+  private readonly onEvent?: SkinViewerEventListener
+  private readonly eventListeners = new Map<
+    SkinViewerEventType | '*',
+    Set<SkinViewerEventListener>
+  >()
 
   private skinSource: string | null = null
   private loadController: AbortController | null = null
   private textureLayers: TextureLayer[] = []
   private transition: TextureTransition | null = null
   private hasTexture = false
-  private positionsInitialized = false
   private popIn = { elapsedMs: 0, started: false }
+
+  private readonly currentPose = createPose()
+  private readonly targetPose = createPose()
+  private readonly pivotVector = new THREE.Vector3()
+  private animationTime = 0
+  private baseMotion: 'idle' | 'walk' = 'idle'
+  private activeAction: { name: SkinActionName; elapsedMs: number } | null = null
 
   private interacting = false
   private visible = true
@@ -146,6 +174,7 @@ export class SkinViewer3D {
     })
     this.onLoad = options.onLoad
     this.onError = options.onError
+    this.onEvent = options.onEvent
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -175,7 +204,10 @@ export class SkinViewer3D {
 
     for (const id of CHARACTER_PART_IDS) {
       const group = new THREE.Group()
+      const position = new THREE.Vector3(...this.targets[id])
+      group.position.copy(position)
       this.partGroups.set(id, group)
+      this.partBasePositions.set(id, position)
       this.root.add(group)
     }
 
@@ -213,6 +245,91 @@ export class SkinViewer3D {
     return {
       ...this.options,
       cameraPos: [...this.options.cameraPos],
+    }
+  }
+
+  /**
+   * Subscribe to animation lifecycle events. Returns an unsubscribe function.
+   * Use `'*'` to listen to all event types.
+   */
+  on(
+    type: SkinViewerEventType | '*',
+    listener: SkinViewerEventListener,
+  ): () => void {
+    let listeners = this.eventListeners.get(type)
+    if (!listeners) {
+      listeners = new Set()
+      this.eventListeners.set(type, listeners)
+    }
+    listeners.add(listener)
+    return () => this.off(type, listener)
+  }
+
+  off(type: SkinViewerEventType | '*', listener: SkinViewerEventListener): void {
+    this.eventListeners.get(type)?.delete(listener)
+  }
+
+  /**
+   * Trigger an animation command event.
+   *
+   * Supported names: `"jump"`, `"wave"`, `"walk"`, `"idle"` (`"stop"` is an
+   * alias for `"idle"`). Returns `true` when the event was recognized.
+   */
+  trigger(event: string): boolean {
+    if (this.disposed) return false
+    const name = event.trim().toLowerCase()
+
+    if (name === 'jump' || name === 'wave') {
+      if (this.activeAction) {
+        this.emitEvent({
+          type: 'animationend',
+          animation: this.activeAction.name,
+        })
+      }
+      this.activeAction = { name, elapsedMs: 0 }
+      this.emitEvent({ type: 'animationstart', animation: name })
+      return true
+    }
+
+    if (name === 'walk') {
+      if (this.baseMotion === 'walk') return true
+      this.baseMotion = 'walk'
+      this.emitEvent({ type: 'animationstart', animation: 'walk' })
+      return true
+    }
+
+    if (name === 'idle' || name === 'stop') {
+      if (this.activeAction) {
+        this.emitEvent({
+          type: 'animationend',
+          animation: this.activeAction.name,
+        })
+        this.activeAction = null
+      }
+      if (this.baseMotion === 'walk') {
+        this.emitEvent({ type: 'animationend', animation: 'walk' })
+        this.baseMotion = 'idle'
+      }
+      return true
+    }
+
+    return false
+  }
+
+  /** Typed convenience wrapper around {@link trigger}. */
+  playAnimation(animation: SkinAnimationName): void {
+    this.trigger(animation)
+  }
+
+  private emitEvent(event: SkinViewerEvent): void {
+    this.onEvent?.(event)
+    const listeners = this.eventListeners.get(event.type)
+    if (listeners) {
+      for (const listener of Array.from(listeners)) listener(event)
+    }
+    const anyListeners = this.eventListeners.get('*')
+    if (anyListeners) {
+      for (const listener of Array.from(anyListeners)) listener(event)
     }
   }
 
@@ -323,6 +440,8 @@ export class SkinViewer3D {
     this.controls.removeEventListener('start', this.handleControlStart)
     this.controls.removeEventListener('end', this.handleControlEnd)
     this.controls.dispose()
+    this.eventListeners.clear()
+    this.activeAction = null
 
     for (const box of this.boxes) box.geometry.dispose()
     this.boxes = []
@@ -486,15 +605,17 @@ export class SkinViewer3D {
       }
     }
 
+    const firstTexture = !this.hasTexture
     this.hasTexture = true
     this.root.visible = true
-    if (!this.positionsInitialized) {
+    if (firstTexture) {
       for (const id of CHARACTER_PART_IDS) {
+        const base = this.partBasePositions.get(id)
         const node = this.partGroups.get(id)
-        if (!node) continue
-        node.position.set(...this.targets[id])
+        if (!base || !node) continue
+        base.set(...this.targets[id])
+        node.position.copy(base)
       }
-      this.positionsInitialized = true
       this.popIn = { elapsedMs: 0, started: false }
       this.root.scale.setScalar(0)
     }
@@ -548,13 +669,49 @@ export class SkinViewer3D {
       this.root.scale.setScalar(nextScale)
     }
 
+    this.animationTime += dt
+    if (this.activeAction) {
+      const action = this.activeAction
+      action.elapsedMs += dt * 1000
+      const duration = ANIMATION_DURATIONS[action.name]
+      const progress = Math.min(1, action.elapsedMs / duration)
+      if (action.name === 'jump') writeJumpPose(this.targetPose, progress)
+      else writeWavePose(this.targetPose, progress)
+
+      if (action.elapsedMs >= duration) {
+        this.activeAction = null
+        this.emitEvent({ type: 'animationend', animation: action.name })
+      }
+    } else if (this.baseMotion === 'walk') {
+      writeWalkPose(this.targetPose, this.animationTime)
+    } else {
+      writeIdlePose(this.targetPose, this.animationTime)
+    }
+
+    dampPose(this.currentPose, this.targetPose, 20, dt)
+    this.root.position.y = this.currentPose.rootY
+
     for (const id of CHARACTER_PART_IDS) {
       const node = this.partGroups.get(id)
-      if (!node) continue
+      const base = this.partBasePositions.get(id)
+      if (!node || !base) continue
       const target = this.targets[id]
-      node.position.x = THREE.MathUtils.damp(node.position.x, target[0], 9, dt)
-      node.position.y = THREE.MathUtils.damp(node.position.y, target[1], 9, dt)
-      node.position.z = THREE.MathUtils.damp(node.position.z, target[2], 9, dt)
+      base.x = THREE.MathUtils.damp(base.x, target[0], 9, dt)
+      base.y = THREE.MathUtils.damp(base.y, target[1], 9, dt)
+      base.z = THREE.MathUtils.damp(base.z, target[2], 9, dt)
+
+      const rotation = getPoseRotation(this.currentPose, id)
+      node.rotation.set(rotation[0], rotation[1], rotation[2])
+
+      const pivot = getCharacterPartPivot(id, this.options.slim)
+      this.pivotVector
+        .set(pivot[0], pivot[1], pivot[2])
+        .applyEuler(node.rotation)
+      node.position.set(
+        base.x + pivot[0] - this.pivotVector.x,
+        base.y + pivot[1] - this.pivotVector.y,
+        base.z + pivot[2] - this.pivotVector.z,
+      )
     }
 
     const transition = this.transition

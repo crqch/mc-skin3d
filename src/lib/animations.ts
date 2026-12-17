@@ -1,0 +1,254 @@
+import type { CharacterPartId } from './geometry'
+import type { SkinAnimationName } from './types'
+
+export type { SkinAnimationName } from './types'
+
+export type SkinActionName = Exclude<SkinAnimationName, 'idle' | 'walk'>
+
+export const ANIMATION_DURATIONS: Record<SkinActionName, number> = {
+  jump: 900,
+  wave: 1200,
+}
+
+export interface CharacterPose {
+  rootY: number
+  head: [number, number, number]
+  body: [number, number, number]
+  rightArm: [number, number, number]
+  leftArm: [number, number, number]
+  rightLeg: [number, number, number]
+  leftLeg: [number, number, number]
+}
+
+export function createPose(): CharacterPose {
+  return {
+    rootY: 0,
+    head: [0, 0, 0],
+    body: [0, 0, 0],
+    rightArm: [0, 0, 0],
+    leftArm: [0, 0, 0],
+    rightLeg: [0, 0, 0],
+    leftLeg: [0, 0, 0],
+  }
+}
+
+export function resetPose(pose: CharacterPose): void {
+  pose.rootY = 0
+  pose.head[0] = pose.head[1] = pose.head[2] = 0
+  pose.body[0] = pose.body[1] = pose.body[2] = 0
+  pose.rightArm[0] = pose.rightArm[1] = pose.rightArm[2] = 0
+  pose.leftArm[0] = pose.leftArm[1] = pose.leftArm[2] = 0
+  pose.rightLeg[0] = pose.rightLeg[1] = pose.rightLeg[2] = 0
+  pose.leftLeg[0] = pose.leftLeg[1] = pose.leftLeg[2] = 0
+}
+
+export function getPoseRotation(
+  pose: CharacterPose,
+  partId: CharacterPartId,
+): readonly [number, number, number] {
+  switch (partId) {
+    case 'head':
+      return pose.head
+    case 'body':
+      return pose.body
+    case 'rightArm':
+      return pose.rightArm
+    case 'leftArm':
+      return pose.leftArm
+    case 'rightLeg':
+      return pose.rightLeg
+    case 'leftLeg':
+      return pose.leftLeg
+  }
+}
+
+export function dampPose(
+  current: CharacterPose,
+  target: CharacterPose,
+  lambda: number,
+  dt: number,
+): void {
+  const factor = 1 - Math.exp(-lambda * dt)
+  current.rootY += (target.rootY - current.rootY) * factor
+
+  for (const key of [
+    'head',
+    'body',
+    'rightArm',
+    'leftArm',
+    'rightLeg',
+    'leftLeg',
+  ] as const) {
+    const from = current[key]
+    const to = target[key]
+    from[0] += (to[0] - from[0]) * factor
+    from[1] += (to[1] - from[1]) * factor
+    from[2] += (to[2] - from[2]) * factor
+  }
+}
+
+type Keyframe = readonly [progress: number, value: number]
+
+function clamp01(value: number): number {
+  return Math.min(1, Math.max(0, value))
+}
+
+function smoothstep(value: number): number {
+  const t = clamp01(value)
+  return t * t * (3 - 2 * t)
+}
+
+function sampleKeyframes(progress: number, keys: readonly Keyframe[]): number {
+  if (progress <= keys[0]![0]) return keys[0]![1]
+  for (let index = 1; index < keys.length; index += 1) {
+    const previous = keys[index - 1]!
+    const next = keys[index]!
+    if (progress <= next[0]) {
+      const span = next[0] - previous[0]
+      const local = span <= 0 ? 1 : (progress - previous[0]) / span
+      const eased = smoothstep(local)
+      return previous[1] + (next[1] - previous[1]) * eased
+    }
+  }
+  return keys[keys.length - 1]![1]
+}
+
+/**
+ * Gentle breathing and weight-shift loop. Minecraft avatars are static at
+ * rest; this keeps that readable silhouette while adding subtle life.
+ */
+export function writeIdlePose(pose: CharacterPose, time: number): void {
+  resetPose(pose)
+  const breath = Math.sin(time * 1.7)
+  const sway = Math.sin(time * 0.85)
+
+  pose.rootY = breath * 0.1
+  pose.head[0] = Math.sin(time * 1.05) * 0.018
+  pose.head[1] = sway * 0.085
+  pose.head[2] = Math.sin(time * 0.9) * 0.015
+  pose.body[0] = Math.sin(time * 0.85 + 0.5) * 0.012
+  pose.body[2] = sway * 0.009
+  pose.rightArm[0] = Math.sin(time * 1.55 + 0.4) * 0.045
+  pose.rightArm[2] = -0.055 - breath * 0.018
+  pose.leftArm[0] = -Math.sin(time * 1.55 + 0.4) * 0.045
+  pose.leftArm[2] = 0.055 + breath * 0.018
+  pose.rightLeg[0] = Math.sin(time * 1.55) * 0.006
+  pose.leftLeg[0] = -Math.sin(time * 1.55) * 0.006
+}
+
+/**
+ * Minecraft-style in-place walk cycle with opposite arm/leg swing and a small
+ * vertical bounce, smoothed with sine curves instead of stepped keyframes.
+ */
+export function writeWalkPose(pose: CharacterPose, time: number): void {
+  resetPose(pose)
+  const phase = (time * Math.PI * 2) / 0.86
+  const swing = Math.sin(phase)
+
+  pose.rootY = Math.sin(phase * 2) * 0.075
+  pose.body[0] = 0.055
+  pose.body[1] = swing * 0.07
+  pose.head[0] = -0.035
+  pose.head[1] = -swing * 0.035
+  pose.rightLeg[0] = -swing * 0.58
+  pose.leftLeg[0] = swing * 0.58
+  pose.rightArm[0] = swing * 0.48
+  pose.leftArm[0] = -swing * 0.48
+  pose.rightArm[2] = -0.055
+  pose.leftArm[2] = 0.055
+}
+
+/**
+ * Smooth hop: short anticipation crouch, outward arm swing at takeoff, a soft
+ * arc through the air, and a compressed landing that eases back to idle.
+ */
+export function writeJumpPose(pose: CharacterPose, progress: number): void {
+  resetPose(pose)
+  const p = clamp01(progress)
+
+  pose.rootY = sampleKeyframes(p, [
+    [0, 0],
+    [0.15, -0.9],
+    [0.28, 0.6],
+    [0.46, 4.6],
+    [0.74, 0],
+    [0.86, -0.85],
+    [1, 0],
+  ])
+
+  const armSwing = sampleKeyframes(p, [
+    [0, 0],
+    [0.15, 0.58],
+    [0.42, -1.0],
+    [0.74, -0.45],
+    [0.86, 0.12],
+    [1, 0],
+  ])
+  const armOut = sampleKeyframes(p, [
+    [0, 0],
+    [0.15, 0.02],
+    [0.42, 0.62],
+    [0.74, 0.42],
+    [0.86, 0.05],
+    [1, 0],
+  ])
+  pose.rightArm[0] = armSwing
+  pose.leftArm[0] = armSwing
+  pose.rightArm[2] = -armOut
+  pose.leftArm[2] = armOut
+
+  const legSwing = sampleKeyframes(p, [
+    [0, 0],
+    [0.15, 0.12],
+    [0.42, -0.22],
+    [0.74, 0.08],
+    [0.86, 0],
+    [1, 0],
+  ])
+  pose.rightLeg[0] = legSwing
+  pose.leftLeg[0] = legSwing * 0.8
+
+  pose.body[0] = sampleKeyframes(p, [
+    [0, 0],
+    [0.15, 0.13],
+    [0.42, -0.07],
+    [0.74, 0.05],
+    [0.86, 0.11],
+    [1, 0],
+  ])
+  pose.head[0] = sampleKeyframes(p, [
+    [0, 0],
+    [0.15, -0.05],
+    [0.42, -0.15],
+    [0.74, 0.04],
+    [0.86, 0.05],
+    [1, 0],
+  ])
+}
+
+/**
+ * Friendly one-shot wave: lifts the character's right arm (viewer's left) and
+ * oscillates it smoothly before lowering back to the idle silhouette.
+ */
+export function writeWavePose(pose: CharacterPose, progress: number): void {
+  resetPose(pose)
+  const p = clamp01(progress)
+
+  const raise = sampleKeyframes(p, [
+    [0, 0],
+    [0.16, 1],
+    [0.84, 1],
+    [1, 0],
+  ])
+  const wavePhase = Math.max(0, (p - 0.16) / 0.68)
+  const wave =
+    Math.sin(wavePhase * Math.PI * 2 * 2.2) * 0.28 * raise
+
+  pose.rightArm[2] = -2.15 * raise + wave
+  pose.rightArm[0] = -0.12 * raise
+  pose.leftArm[2] = 0.055
+  pose.leftArm[0] = 0
+  pose.head[2] = 0.08 * raise
+  pose.head[0] = -0.04 * raise
+  pose.body[2] = -0.02 * raise
+}

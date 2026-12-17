@@ -1,5 +1,21 @@
 export type SkinViewerMode = 'normal' | 'wireframe'
 
+export type SkinAnimationName = 'idle' | 'jump' | 'walk' | 'wave'
+
+export type SkinViewerEventType = 'animationstart' | 'animationend'
+
+export interface SkinViewerEvent {
+  type: SkinViewerEventType
+  animation: SkinAnimationName
+}
+
+export type SkinViewerEventListener = (event: SkinViewerEvent) => void
+
+export interface SkinViewerHandle {
+  trigger(event: string): boolean
+  playAnimation(animation: SkinAnimationName): void
+}
+
 export type SkinViewerStatusState = 'loading' | 'ready' | 'error'
 
 export interface SkinViewerStatus {
@@ -64,4 +80,6 @@ export interface SkinViewer3DOptions {
   dpr?: number | [number, number]
   onLoad?: () => void
   onError?: (error: Error) => void
+  /** Receives animation lifecycle events (`animationstart` / `animationend`). */
+  onEvent?: SkinViewerEventListener
 }

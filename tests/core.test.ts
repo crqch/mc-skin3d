@@ -4,6 +4,7 @@ const hoisted = vi.hoisted(() => ({
   renderers: [] as Array<Record<string, unknown>>,
   controls: [] as Array<Record<string, unknown>>,
   failNextRenderer: false,
+  frameCallback: null as FrameRequestCallback | null,
 }))
 
 vi.mock('three', async (importOriginal) => {
@@ -85,8 +86,17 @@ class MockImage {
 }
 
 import { createSkinViewer, SkinViewer3D } from '../src/lib/index'
+import type { SkinViewerEvent } from '../src/lib/index'
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+let fakeNow = 0
+function stepFrame(ms = 16) {
+  fakeNow += ms
+  const callback = hoisted.frameCallback
+  hoisted.frameCallback = null
+  callback?.(fakeNow)
+}
 
 function makeContainer(width = 400, height = 500) {
   const container = document.createElement('div')
@@ -99,10 +109,15 @@ beforeEach(() => {
   hoisted.renderers = []
   hoisted.controls = []
   hoisted.failNextRenderer = false
+  hoisted.frameCallback = null
+  fakeNow = performance.now()
   vi.stubGlobal('Image', MockImage)
   vi.stubGlobal(
     'requestAnimationFrame',
-    vi.fn(() => 1 as unknown as number),
+    vi.fn((callback: FrameRequestCallback) => {
+      hoisted.frameCallback = callback
+      return 1 as unknown as number
+    }),
   )
   vi.stubGlobal('cancelAnimationFrame', vi.fn())
 })
@@ -210,6 +225,61 @@ describe('framework-agnostic SkinViewer3D core', () => {
 
     expect(onLoad).not.toHaveBeenCalled()
     expect(container.querySelector('canvas')).toBeNull()
+    viewer.dispose()
+  })
+
+  it('handles animation events and emits animation lifecycle events', async () => {
+    const container = makeContainer()
+    const events: SkinViewerEvent[] = []
+    const onEvent = vi.fn((event: SkinViewerEvent) => events.push(event))
+    const viewer = createSkinViewer(container, { skin: 'abc', onEvent })
+    await flush()
+
+    const startListener = vi.fn()
+    const unsubscribe = viewer.on('animationstart', startListener)
+    const allListener = vi.fn()
+    viewer.on('*', allListener)
+
+    expect(viewer.trigger('unknown')).toBe(false)
+    expect(viewer.trigger('jump')).toBe(true)
+    expect(events).toEqual([{ type: 'animationstart', animation: 'jump' }])
+    expect(startListener).toHaveBeenCalledWith({
+      type: 'animationstart',
+      animation: 'jump',
+    })
+    expect(allListener).toHaveBeenCalledTimes(1)
+
+    // Advance frames past the jump duration; the loop clamps each delta to 0.1s.
+    for (let index = 0; index < 12; index += 1) stepFrame(100)
+    expect(
+      events.some(
+        (event) => event.type === 'animationend' && event.animation === 'jump',
+      ),
+    ).toBe(true)
+
+    unsubscribe()
+    startListener.mockClear()
+    viewer.playAnimation('wave')
+    expect(startListener).not.toHaveBeenCalled()
+    expect(events.at(-1)).toEqual({ type: 'animationstart', animation: 'wave' })
+
+    expect(viewer.trigger('walk')).toBe(true)
+    expect(events.at(-1)).toEqual({ type: 'animationstart', animation: 'walk' })
+    viewer.trigger('idle')
+    expect(
+      events.some(
+        (event) => event.type === 'animationend' && event.animation === 'walk',
+      ),
+    ).toBe(true)
+
+    viewer.trigger('jump')
+    viewer.trigger('wave')
+    expect(
+      events.some(
+        (event) => event.type === 'animationend' && event.animation === 'jump',
+      ),
+    ).toBe(true)
+
     viewer.dispose()
   })
 

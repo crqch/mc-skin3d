@@ -37,6 +37,37 @@ export const CHARACTER_PART_IDS: readonly CharacterPartId[] =
   CHARACTER_PART_DEFINITIONS.map((part) => part.id)
 
 /**
+ * Local pivot points (relative to each part box center) used for rotations so
+ * limbs swing from shoulders/hips and the head nods from the neck.
+ */
+export const CHARACTER_PART_PIVOTS: Record<
+  CharacterPartId,
+  readonly [number, number, number]
+> = {
+  head: [0, -4, 0],
+  body: [0, 0, 0],
+  rightArm: [2, 6, 0],
+  leftArm: [-2, 6, 0],
+  rightLeg: [0, 6, 0],
+  leftLeg: [0, 6, 0],
+}
+
+const SLIM_ARM_PIVOTS: Record<'rightArm' | 'leftArm', readonly [number, number, number]> = {
+  rightArm: [1.5, 6, 0],
+  leftArm: [-1.5, 6, 0],
+}
+
+export function getCharacterPartPivot(
+  partId: CharacterPartId,
+  slim: boolean,
+): readonly [number, number, number] {
+  if (slim && (partId === 'rightArm' || partId === 'leftArm')) {
+    return SLIM_ARM_PIVOTS[partId]
+  }
+  return CHARACTER_PART_PIVOTS[partId]
+}
+
+/**
  * Keeps face UVs a hair inside their atlas island. Without this, pixels on a
  * face edge can sample the neighbouring atlas island when a skin has large
  * transparent regions next to opaque ones (e.g. invisible legs), producing
