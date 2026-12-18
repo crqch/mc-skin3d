@@ -2,13 +2,15 @@
 
 **Docs & live playground: https://mc-skin3d.crqch.dev/**
 
-[![CI](https://github.com/crqch/mc-skin3d/actions/workflows/ci.yml/badge.svg)](https://github.com/crqch/mc-skin3d/actions/workflows/ci.yml)
-[![license](https://img.shields.io/badge/license-GPLv3-blue.svg)](./LICENSE)
-[![changelog](https://img.shields.io/badge/changelog-view-blue.svg)](./CHANGELOG.md)
-
 <a href="https://mc-skin3d.crqch.dev/">
   <img src="./assets/demo.gif" alt="Live mc-skin3d playground demo" width="880" />
 </a>
+
+[![npm version](https://img.shields.io/npm/v/mc-skin3d.svg)](https://www.npmjs.com/package/mc-skin3d)
+[![CI](https://github.com/crqch/mc-skin3d/actions/workflows/ci.yml/badge.svg)](https://github.com/crqch/mc-skin3d/actions/workflows/ci.yml)
+[![license](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![changelog](https://img.shields.io/badge/changelog-view-blue.svg)](./CHANGELOG.md)
+[![GitHub](https://img.shields.io/badge/GitHub-crqch%2Fmc--skin3d-181717.svg)](https://github.com/crqch/mc-skin3d)
 
 Framework-agnostic 3D Minecraft skin viewer built on [Three.js](https://threejs.org/), with optional React, Vue, and Svelte wrappers.
 
@@ -21,28 +23,29 @@ Framework-agnostic 3D Minecraft skin viewer built on [Three.js](https://threejs.
 - Always-on idle breathing plus event-driven jump, walk, and wave animations with lifecycle events
 - Damped orbit / zoom / pan controls, wireframe mode, expanded pose, adjustable outer layer depth
 - Strict TypeScript, ESM + CJS builds, no required CSS, cleans up WebGL resources on unmount, and pauses rendering while offscreen
-- Includes a docs website and live playground in this repository
+- Includes a docs website and live playground at https://mc-skin3d.crqch.dev/
+
+## Comparison
+
+| | mc-skin3d | skinview3d | skin3d |
+| --- | --- | --- | --- |
+| Core bundle (min + gzip)* | ~7.2 kB | ~7.7 kB | ~7.9 kB |
+| Framework wrappers | Vanilla, React, Vue, Svelte | Vanilla | Vanilla |
+| Animations | Idle, jump, walk, wave; event triggers and lifecycle events | Idle, walk, run, fly, wave, crouch, hit, swim classes | Idle, walk, run, fly, wave, crouch, hit classes |
+| Extras | Pixel-perfect inner/outer layers, slim/classic arms, seam-safe UVs, event API | Capes, elytra, ears, name tags, HD skins, slim auto-detection | Capes, elytra, ears, name tags, HD skins, lighting, backgrounds |
+| License | MIT | MIT | MIT |
+
+\* Approximate minified ESM entry size gzipped, with Three.js and package dependencies externalized, measured December 2026 (`skinview3d` 3.4.2, `skin3d` 0.2.0, `mc-skin3d` 0.1.1). Excludes Three.js and other dependencies.
 
 ## Installation
 
-The framework-agnostic core needs only Three.js:
+One-line install per stack:
 
-```bash
-npm install mc-skin3d three
-```
+| Vanilla / any framework | React 19 | Vue 3.5+ | Svelte 5+ |
+| --- | --- | --- | --- |
+| `npm i mc-skin3d` | `npm i mc-skin3d react react-dom` | `npm i mc-skin3d vue` | `npm i mc-skin3d svelte` |
 
-For the optional framework wrappers, install your framework alongside the core:
-
-```bash
-# React 19
-npm install mc-skin3d three react react-dom
-
-# Vue 3.5+
-npm install mc-skin3d three vue
-
-# Svelte 5+
-npm install mc-skin3d three svelte
-```
+`npm` installs the required `three` peer automatically; with pnpm or Yarn, add `three` if it is not auto-installed. The framework packages are only needed for their optional wrapper entry points.
 
 Peer requirements:
 
@@ -305,4 +308,4 @@ The docs site is deployed separately at https://mc-skin3d.crqch.dev/; build it l
 
 ## License
 
-[GNU General Public License v3.0](./LICENSE) (GPL-3.0-only) © Michał Kosior
+[MIT](./LICENSE) © Michał Kosior

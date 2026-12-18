@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-18
+
+### Changed
+
+- Relicensed the project under the MIT License with canonical MIT license text.
+- Expanded README with the linked demo GIF at the top, per-framework install commands, npm/GitHub links, and a neutral comparison table.
+- Updated docs site metadata and footer to MIT and removed legacy GitHub Pages references.
+
 ## [0.1.0] - 2026-12-18
 
 Initial public release of `mc-skin3d`, a framework-agnostic 3D Minecraft skin viewer built on Three.js.
@@ -43,5 +51,5 @@ Initial public release of `mc-skin3d`, a framework-agnostic 3D Minecraft skin vi
 - **Tooling & release**:
   - ESM + CJS builds with TypeScript declarations and subpath exports for React, Vue, and Svelte.
   - 58-test Vitest suite covering core logic, animations, textures, geometry, and framework wrappers.
-  - GitHub Actions for CI, docs deployment, and npm publishing.
-  - GPL-3.0-only license.
+  - GitHub Actions for CI and npm publishing.
+  - MIT license.
