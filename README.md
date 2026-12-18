@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/crqch/mc-skin3d/actions/workflows/ci.yml/badge.svg)](https://github.com/crqch/mc-skin3d/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-GPLv3-blue.svg)](./LICENSE)
+[![changelog](https://img.shields.io/badge/changelog-view-blue.svg)](./CHANGELOG.md)
 
 Framework-agnostic 3D Minecraft skin viewer built on [Three.js](https://threejs.org/), with optional React, Vue, and Svelte wrappers.
 
