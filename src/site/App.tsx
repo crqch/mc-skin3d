@@ -511,15 +511,25 @@ export default function App() {
               Options
             </a>
           </nav>
-          <a
-            href="https://github.com/crqch/mc-skin3d"
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex min-h-[36px] items-center gap-2 rounded-lg border border-hairline bg-panel px-3 text-xs font-medium text-mist transition-colors hover:border-[#383b4d] hover:text-bone"
-          >
-            <Github className="h-4 w-4" />
-            GitHub
-          </a>
+          <div className="flex items-center gap-2">
+            <a
+              href="https://www.npmjs.com/package/mc-skin3d"
+              target="_blank"
+              rel="noreferrer"
+              className="hidden min-h-[36px] items-center rounded-lg border border-hairline bg-panel px-3 font-mono text-[11px] font-semibold text-mist transition-colors hover:border-[#383b4d] hover:text-bone sm:inline-flex"
+            >
+              npm
+            </a>
+            <a
+              href="https://github.com/crqch/mc-skin3d"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex min-h-[36px] items-center gap-2 rounded-lg border border-hairline bg-panel px-3 text-xs font-medium text-mist transition-colors hover:border-[#383b4d] hover:text-bone"
+            >
+              <Github className="h-4 w-4" />
+              GitHub
+            </a>
+          </div>
         </div>
       </header>
 
@@ -551,7 +561,7 @@ export default function App() {
                     <ArrowDown className="h-4 w-4" />
                   </a>
                   <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-faint">
-                    GPLv3 · ESM + CJS · Framework-agnostic
+                    MIT · ESM + CJS · Framework-agnostic
                   </span>
                 </div>
               </div>
@@ -681,7 +691,7 @@ export default function App() {
       <footer className="border-t border-hairline py-8">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-5 text-xs text-faint sm:flex-row">
           <p>
-            mc-skin3d · GPLv3 licensed · Built by{' '}
+            mc-skin3d · MIT licensed · Built by{' '}
             <a
               href="https://crqch.dev"
               target="_blank"
@@ -694,6 +704,14 @@ export default function App() {
           <div className="flex items-center gap-5">
             <a className="transition-colors hover:text-bone" href="#demo">
               Playground
+            </a>
+            <a
+              className="transition-colors hover:text-bone"
+              href="https://www.npmjs.com/package/mc-skin3d"
+              target="_blank"
+              rel="noreferrer"
+            >
+              npm
             </a>
             <a
               className="transition-colors hover:text-bone"
