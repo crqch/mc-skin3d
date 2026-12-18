@@ -322,9 +322,9 @@ export function writeJumpPose(
 }
 
 /**
- * Friendly one-shot wave: lifts the character's right arm to a relaxed
- * shoulder-height raise and completes two smooth side-to-side waves without
- * twisting the head or torso.
+ * One-shot wave: lifts the character's right arm up and slightly forward
+ * (rotation around X keeps it clear of the head), then sweeps the raised arm
+ * side-to-side twice around Z so the hand visibly waves in front of the body.
  */
 export function writeWavePose(pose: CharacterPose, progress: number): void {
   resetPose(pose)
@@ -332,14 +332,14 @@ export function writeWavePose(pose: CharacterPose, progress: number): void {
 
   const raise = sampleKeyframes(p, [
     [0, 0],
-    [0.18, 1],
-    [0.82, 1],
+    [0.16, 1],
+    [0.84, 1],
     [1, 0],
   ])
-  const wavePhase = Math.min(1, Math.max(0, (p - 0.18) / 0.64))
-  const wave = Math.sin(wavePhase * Math.PI * 2 * 2) * 0.18 * raise
+  const wavePhase = Math.min(1, Math.max(0, (p - 0.16) / 0.68))
+  const wave = Math.sin(wavePhase * Math.PI * 2 * 2) * 0.22 * raise
 
-  pose.rightArm[2] = -1.95 * raise + wave
-  pose.rightArm[0] = -0.2 * raise
+  pose.rightArm[0] = -2.4 * raise
+  pose.rightArm[2] = wave
   pose.leftArm[2] = 0.055
 }

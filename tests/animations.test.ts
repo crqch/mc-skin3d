@@ -87,16 +87,25 @@ describe('procedural animations', () => {
     expect(ANIMATION_DURATIONS.jump).toBeGreaterThan(500)
   })
 
-  it('raises and lowers the right arm for a wave without tilting the head', () => {
+  it('raises the arm and sweeps it side-to-side for a wave', () => {
     const pose = createPose()
     writeWavePose(pose, 0)
+    expect(pose.rightArm[0]).toBeCloseTo(0)
     expect(pose.rightArm[2]).toBeCloseTo(0)
     writeWavePose(pose, 1)
+    expect(pose.rightArm[0]).toBeCloseTo(0)
     expect(pose.rightArm[2]).toBeCloseTo(0)
-    writeWavePose(pose, 0.5)
-    expectFinitePose(pose)
-    expect(pose.rightArm[2]).toBeLessThan(-1.5)
-    expect(pose.rightArm[2]).toBeGreaterThan(-2.3)
+
+    let minZ = 0
+    let maxZ = 0
+    for (let p = 0.2; p <= 0.8; p += 0.02) {
+      writeWavePose(pose, p)
+      expectFinitePose(pose)
+      expect(pose.rightArm[0]).toBeLessThan(-1.8)
+      minZ = Math.min(minZ, pose.rightArm[2])
+      maxZ = Math.max(maxZ, pose.rightArm[2])
+    }
+    expect(maxZ - minZ).toBeGreaterThan(0.3)
     expect(pose.head).toEqual([0, 0, 0])
     expect(pose.body).toEqual([0, 0, 0])
   })
