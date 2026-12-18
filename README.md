@@ -6,6 +6,10 @@
 [![license](https://img.shields.io/badge/license-GPLv3-blue.svg)](./LICENSE)
 [![changelog](https://img.shields.io/badge/changelog-view-blue.svg)](./CHANGELOG.md)
 
+<a href="https://mc-skin3d.crqch.dev/">
+  <img src="./assets/demo.gif" alt="Live mc-skin3d playground demo" width="880" />
+</a>
+
 Framework-agnostic 3D Minecraft skin viewer built on [Three.js](https://threejs.org/), with optional React, Vue, and Svelte wrappers.
 
 - Dependency-light core: only `three` is required at runtime
