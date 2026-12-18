@@ -11,7 +11,7 @@
     "type": "git",
     "url": "git+https://github.com/crqch/mc-skin3d.git"
   },
-  "homepage": "https://github.com/crqch/mc-skin3d#readme",
+  "homepage": "https://crqch.github.io/mc-skin3d/",
   "bugs": {
     "url": "https://github.com/crqch/mc-skin3d/issues"
   },
@@ -32,6 +32,9 @@
   ],
   "type": "module",
   "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
   "files": [
     "dist",
     "README.md",

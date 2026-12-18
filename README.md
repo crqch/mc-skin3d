@@ -256,7 +256,9 @@ Instance methods:
 
 ## Docs website & playground
 
-The repository contains a Vite-powered docs site and interactive playground (preset skins, PNG upload, live option controls, generated JSX, React and Vanilla usage examples). Run it locally:
+Live docs: **https://crqch.github.io/mc-skin3d/**
+
+The repository contains a Vite-powered docs site and interactive playground (preset skins, PNG upload, live option controls, generated JSX, framework wrapper examples). Run it locally:
 
 ```bash
 bun install
