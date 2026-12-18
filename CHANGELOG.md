@@ -39,7 +39,7 @@ Initial public release of `mc-skin3d`, a framework-agnostic 3D Minecraft skin vi
 - **Documentation & demo**:
   - Vite docs website and interactive playground with skin presets, PNG upload, live option controls, generated JSX, framework usage tabs, and motion controls.
   - Per-skin slim-arm memory in the playground, with auto-spin off by default.
-  - Docs deployed to GitHub Pages at https://crqch.github.io/mc-skin3d/.
+  - Docs and live playground available at https://mc-skin3d.crqch.dev/.
 - **Tooling & release**:
   - ESM + CJS builds with TypeScript declarations and subpath exports for React, Vue, and Svelte.
   - 58-test Vitest suite covering core logic, animations, textures, geometry, and framework wrappers.

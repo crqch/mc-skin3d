@@ -1,5 +1,7 @@
 # mc-skin3d
 
+**Docs & live playground: https://mc-skin3d.crqch.dev/**
+
 [![CI](https://github.com/crqch/mc-skin3d/actions/workflows/ci.yml/badge.svg)](https://github.com/crqch/mc-skin3d/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-GPLv3-blue.svg)](./LICENSE)
 [![changelog](https://img.shields.io/badge/changelog-view-blue.svg)](./CHANGELOG.md)
@@ -257,7 +259,7 @@ Instance methods:
 
 ## Docs website & playground
 
-Live docs: **https://crqch.github.io/mc-skin3d/**
+The docs site and live playground are available at **https://mc-skin3d.crqch.dev/**.
 
 The repository contains a Vite-powered docs site and interactive playground (preset skins, PNG upload, live option controls, generated JSX, framework wrapper examples). Run it locally:
 
@@ -295,7 +297,7 @@ tests/       Vitest unit and component tests
 
 Publishing is automated by `.github/workflows/publish.yml` when a GitHub release is published. Add an `NPM_TOKEN` repository secret first (or use npm trusted publishing with `id-token: write`). Before publishing manually, `prepublishOnly` runs typecheck, tests, and the library build.
 
-Docs deployment is automated by `.github/workflows/docs.yml` to GitHub Pages when the `master` branch is pushed (enable GitHub Pages with "GitHub Actions" as the source in repository settings).
+The docs site is deployed separately at https://mc-skin3d.crqch.dev/; build it locally with `bun run build:docs`.
 
 ## License
 
